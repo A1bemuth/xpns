@@ -1,3 +1,4 @@
+import type { HttpError } from "./api/httpClient";
 import type { Draft, Expense, Snapshot } from "./model";
 
 export class ConflictError extends Error {
@@ -7,12 +8,18 @@ export class ConflictError extends Error {
   }
 }
 
-export type SaveResult = { snapshot: Snapshot; expense: Expense };
+export type SaveOptions = { operationId: string };
+export type SaveResult = {
+  snapshot: Snapshot;
+  /** Confirmed operation response; may no longer exist in the current history. */
+  expense: Expense;
+  refreshError?: HttpError;
+};
 
 /** Application boundary: views do not know where the budget is stored. */
 export interface BudgetRepository {
   read(): Promise<Snapshot>;
-  save(draft: Draft, original?: Expense): Promise<SaveResult>;
+  save(draft: Draft, original?: Expense, options?: SaveOptions): Promise<SaveResult>;
   remove(original: Expense): Promise<Snapshot>;
   /** Notify that a new read is needed; return a subscription cleanup. */
   subscribe(onChange: () => void): () => void;

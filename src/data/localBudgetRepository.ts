@@ -10,6 +10,7 @@ import {
   ConflictError,
   type BudgetRepository,
   type SaveResult,
+  type SaveOptions,
 } from "../repository";
 export const STORAGE_KEY = "xpns.budget.v1";
 export function isSnapshot(value: unknown): value is Snapshot {
@@ -84,7 +85,7 @@ export class LocalBudgetRepository implements BudgetRepository {
   async changeCode(code: string) {
     return this.commit({ ...this.readCurrent(), code });
   }
-  async save(draft: Draft, original?: Expense): Promise<SaveResult> {
+  async save(draft: Draft, original?: Expense, _options?: SaveOptions): Promise<SaveResult> {
     const error = validateDraft(draft);
     if (error) throw new Error(error);
     const current = this.readCurrent();

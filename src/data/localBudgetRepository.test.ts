@@ -96,3 +96,14 @@ it("only reacts to changes of this storage key and detaches its listener", () =>
   dispatch(STORAGE_KEY);
   expect(calls).toBe(2);
 });
+
+it("accepts save options while retaining demo creation and edit behavior", async () => {
+  const repo = new LocalBudgetRepository();
+  const draft = { ...blankDraft(), amount: "100" };
+  const options = { operationId: "demo-operation" };
+  const first = await repo.save(draft, undefined, options);
+  const second = await repo.save(draft, undefined, options);
+  expect(second.expense.id).not.toBe(first.expense.id);
+  const edited = await repo.save({ ...draft, amount: "200" }, first.expense, options);
+  expect(edited.expense).toMatchObject({ id: first.expense.id, amount: 200, version: 2 });
+});
