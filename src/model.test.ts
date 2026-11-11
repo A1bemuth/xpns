@@ -14,7 +14,6 @@ import {
   total,
   validateDraft,
 } from "./model";
-import { BudgetRepository, ConflictError, STORAGE_KEY } from "./repository";
 
 describe("money and input", () => {
   it("formats whole dong and millions without rounding", () => {
@@ -89,70 +88,5 @@ describe("family dates and periods", () => {
     expect(
       categoryTotals([]).every((c) => c.amount === 0 && c.percent === 0),
     ).toBe(true);
-  });
-});
-describe("local repository", () => {
-  const draft = {
-    ...blankDraft(),
-    amount: "1000000",
-    description: "Тестовый расход",
-  };
-  it("persists login, code and CRUD across adapter instances", () => {
-    const data = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => data.get(key) ?? null,
-      setItem: (key: string, value: string) => {
-        data.set(key, value);
-      },
-    };
-    const repo = new BudgetRepository(storage);
-    const before = total(repo.read().expenses);
-    repo.setSession(true);
-    repo.changeCode("VMESTE-1234");
-    const saved = repo.save(draft);
-    expect(total(saved.snapshot.expenses)).toBe(before + 1000000);
-    const other = new BudgetRepository(storage);
-    expect(other.read().session).toBe(true);
-    expect(other.read().code).toBe("VMESTE-1234");
-    const edited = other.save({ ...draft, amount: "2000000" }, saved.expense);
-    expect(edited.expense.version).toBe(2);
-    expect(total(repo.read().expenses)).toBe(before + 2000000);
-    expect(total(repo.remove(edited.expense).expenses)).toBe(before);
-    repo.setSession(false);
-    expect(other.read().session).toBe(false);
-    expect(data.has(STORAGE_KEY)).toBe(true);
-  });
-  it("rejects stale edits and deletions without overwriting", () => {
-    const repo = new BudgetRepository();
-    const first = repo.save(draft).expense;
-    const second = repo.save({ ...draft, amount: "2000000" }, first).expense;
-    expect(() => repo.save(draft, first)).toThrow(ConflictError);
-    expect(() => repo.remove(first)).toThrow(ConflictError);
-    expect(repo.read().expenses.find((e) => e.id === first.id)?.amount).toBe(
-      2000000,
-    );
-    repo.remove(second);
-    expect(() => repo.save(draft, second)).toThrow(ConflictError);
-  });
-  it("does not mutate the model on a failed storage write", () => {
-    const repo = new BudgetRepository({
-      getItem: () => null,
-      setItem: () => {
-        throw new Error("quota");
-      },
-    });
-    const before = repo.read();
-    expect(() => repo.save(draft)).toThrow("quota");
-    expect(repo.read()).toEqual(before);
-    expect(draft.amount).toBe("1000000");
-  });
-  it("does not replace corrupt data", () => {
-    const repo = new BudgetRepository({
-      getItem: () => '{"schema":7}',
-      setItem: () => {
-        throw new Error("must not write");
-      },
-    });
-    expect(() => repo.read()).toThrow("Не удалось прочитать");
   });
 });

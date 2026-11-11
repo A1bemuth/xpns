@@ -1,0 +1,248 @@
+import { CircleCheck, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button, IconButton, PageHeader } from "../components";
+import { useFamilyAccess } from "../features/access/useFamilyAccess";
+import { useDeleteExpense } from "../features/expenses/useDeleteExpense";
+import { useExpenseEditor } from "../features/expenses/useExpenseEditor";
+import { useBudgetFilters } from "../features/filters/useBudgetFilters";
+import { AddExpenseScreen } from "../screens/AddExpenseScreen";
+import { CreatedScreen } from "../screens/CreatedScreen";
+import { EditExpenseScreen } from "../screens/EditExpenseScreen";
+import { ExpenseDetailScreen } from "../screens/ExpenseDetailScreen";
+import { FamilyScreen } from "../screens/FamilyScreen";
+import { HistoryScreen } from "../screens/HistoryScreen";
+import { LoginScreen } from "../screens/LoginScreen";
+import { PreviewBar } from "../screens/PreviewBar";
+import { SummaryScreen } from "../screens/SummaryScreen";
+import { Welcome } from "../screens/Welcome";
+import { BudgetSheets } from "./BudgetSheets";
+import type { BudgetRuntime } from "./runtime";
+import type { Modal, SceneState } from "./types";
+import { useBudgetData } from "./useBudgetData";
+import { navigateHash } from "./useRoute";
+import { useScreenFocus } from "./useScreenFocus";
+import { useToast } from "./useToast";
+
+/** Composes scenarios and screens. Storage is supplied by the root. */
+export function BudgetApplication({
+  runtime,
+  route: externalRoute,
+  scene,
+  previewName,
+}: {
+  runtime: BudgetRuntime;
+  route: string;
+  scene?: SceneState;
+  previewName?: string;
+}) {
+  const { toast, notify } = useToast();
+  const { snapshot, setSnapshot } = useBudgetData(runtime, notify);
+  const [localRoute, setLocalRoute] = useState(scene?.route ?? "/");
+  const route = scene ? localRoute : externalRoute;
+  const [modal, setModal] = useState<Modal>(scene?.modal ?? null);
+  const [highlighted, setHighlighted] = useState("");
+  const closeModal = () => setModal(null);
+  const navigate = (path: string, replace = false) => {
+    editor.clearError();
+    access.clearError();
+    closeModal();
+    if (scene) setLocalRoute(path);
+    else navigateHash(path, replace);
+  };
+  const selectedId =
+    route.startsWith("/expense/") || route.startsWith("/edit/")
+      ? route.split("/")[2]
+      : "";
+  const selected = snapshot.expenses.find((e) => e.id === selectedId);
+  const filters = useBudgetFilters(snapshot.expenses, scene?.filters);
+  const editor = useExpenseEditor({
+    repository: runtime.repository,
+    route,
+    selected,
+    modalOpen: !!modal,
+    navigate,
+    confirmDiscard: () => setModal("discard"),
+    notify,
+    initialDraft: scene?.draft,
+    initialOriginal: scene?.original,
+    initialConflict: scene?.conflict,
+    initialError: scene?.saveError,
+    onSaved: ({ snapshot, expense }) => {
+      justSaved.current = true;
+      setSnapshot(snapshot);
+      setHighlighted(expense.id);
+      filters.revealExpense(expense);
+    },
+  });
+  const access = useFamilyAccess({
+    access: runtime.access,
+    code: snapshot.code,
+    accept: setSnapshot,
+    navigate,
+    closeModal,
+    notify,
+    initialCode: scene?.loginCode,
+    initialError: scene?.loginError,
+  });
+  const deletion = useDeleteExpense({
+    repository: runtime.repository,
+    accept: setSnapshot,
+    navigate,
+    closeModal,
+    notify,
+  });
+  const { screenRef, justSaved } = useScreenFocus(
+    route,
+    editor.addStep,
+    highlighted,
+  );
+  const openPeriod = () => {
+    filters.beginPeriod();
+    setModal("period");
+  };
+
+  useEffect(() => {
+    if (scene) return;
+    if (route === "/")
+      navigateHash(snapshot.session ? "/history" : "/welcome", true);
+    else if (
+      !snapshot.session &&
+      !["/welcome", "/login", "/created"].includes(route)
+    )
+      navigateHash("/welcome", true);
+  }, [route, snapshot.session, scene]);
+
+  function renderScreen() {
+    if (route === "/welcome" || route === "/")
+      return <Welcome navigate={navigate} />;
+    if (route === "/created")
+      return (
+        <CreatedScreen
+          code={snapshot.code}
+          error={access.error}
+          navigate={navigate}
+          copyCode={access.copyCode}
+          enterBudget={access.enterBudget}
+          busy={access.busy}
+        />
+      );
+    if (route === "/login")
+      return (
+        <LoginScreen
+          code={snapshot.code}
+          error={access.error}
+          navigate={navigate}
+          login={access.login}
+          loginCode={access.loginCode}
+          loginError={access.loginError}
+          changeLoginCode={access.changeLoginCode}
+          checking={access.busy || !!scene?.checking}
+        />
+      );
+    if (route === "/history")
+      return (
+        <HistoryScreen
+          expenses={filters.expenses}
+          filters={filters.filters}
+          allEmpty={!snapshot.expenses.length}
+          highlighted={highlighted}
+          loading={!!scene?.loading}
+          navigate={navigate}
+          openPeriod={openPeriod}
+          openCategory={() => setModal("category-filter")}
+          reset={filters.reset}
+          add={editor.startAdd}
+        />
+      );
+    if (route === "/summary")
+      return (
+        <SummaryScreen
+          expenses={filters.summaryExpenses}
+          filters={filters.filters}
+          navigate={navigate}
+          openPeriod={openPeriod}
+          selectCategory={(id) => {
+            filters.selectCategory(id);
+            navigate("/history");
+          }}
+        />
+      );
+    if (editor.addStep >= 0)
+      return <AddExpenseScreen {...editor} navigate={navigate} />;
+    if (route.startsWith("/expense/") && selected)
+      return (
+        <ExpenseDetailScreen
+          selected={selected}
+          navigate={navigate}
+          startEdit={editor.startEdit}
+          requestDelete={() => setModal("delete")}
+        />
+      );
+    if (route.startsWith("/edit/") && editor.original)
+      return (
+        <EditExpenseScreen
+          {...editor}
+          closeDraft={() => setModal("discard")}
+          openCategory={() => setModal("category-edit")}
+          openDate={() => setModal("date-edit")}
+        />
+      );
+    if (route === "/family")
+      return (
+        <FamilyScreen
+          code={snapshot.code}
+          navigate={navigate}
+          copyCode={access.copyCode}
+          changeCode={() => setModal("change-code")}
+          endSessions={() => setModal("sessions")}
+          logout={() => setModal("logout")}
+        />
+      );
+    return (
+      <div className="screen">
+        <PageHeader back={() => navigate("/history")} />
+        <div className="empty-state">
+          <h1>Запись не найдена</h1>
+          <p>Возможно, она уже удалена.</p>
+          <Button onClick={() => navigate("/history")}>
+            Вернуться в историю
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <main
+      className={`app-shell ${scene ? "is-preview" : ""}`}
+      ref={screenRef}
+      tabIndex={-1}
+    >
+      {scene && <PreviewBar name={previewName ?? "Пример"} />}
+      {runtime.issue && (
+        <div className="storage-warning" role="status">
+          {runtime.issue}
+        </div>
+      )}
+      {renderScreen()}
+      {toast && (
+        <div className="toast" role="status">
+          <CircleCheck size={20} />
+          {toast}
+          <IconButton label="Закрыть уведомление" onClick={() => notify("")}>
+            <X size={16} />
+          </IconButton>
+        </div>
+      )}
+      <BudgetSheets
+        modal={modal}
+        close={closeModal}
+        filters={filters}
+        editor={editor}
+        access={access}
+        deletion={deletion}
+        selected={selected}
+        code={snapshot.code}
+      />
+    </main>
+  );
+}

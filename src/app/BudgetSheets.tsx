@@ -1,0 +1,127 @@
+import { Button, CategoryGrid, DatePicker, Sheet } from "../components";
+import { ChangeCodeConfirmation } from "../features/access/ChangeCodeConfirmation";
+import { LogoutConfirmation } from "../features/access/LogoutConfirmation";
+import { SessionsConfirmation } from "../features/access/SessionsConfirmation";
+import type { useFamilyAccess } from "../features/access/useFamilyAccess";
+import { DeleteConfirmation } from "../features/expenses/DeleteConfirmation";
+import type { useDeleteExpense } from "../features/expenses/useDeleteExpense";
+import type { useExpenseEditor } from "../features/expenses/useExpenseEditor";
+import { CategoryFilter } from "../features/filters/CategoryFilter";
+import { PeriodFilter } from "../features/filters/PeriodFilter";
+import type { useBudgetFilters } from "../features/filters/useBudgetFilters";
+import { isValidDate, type Expense } from "../model";
+import type { Modal } from "./types";
+
+const titles: Record<NonNullable<Modal>, string> = {
+  period: "За какой период?",
+  "category-filter": "Выберите категорию",
+  "category-edit": "Выберите категорию",
+  "date-edit": "Дата расхода",
+  discard: "Оставить на потом?",
+  delete: "Удалить этот расход?",
+  "change-code": "Сменить код семьи?",
+  sessions: "Завершить другие сессии?",
+  logout: "Выйти из бюджета?",
+};
+export function BudgetSheets({
+  modal,
+  close,
+  filters,
+  editor,
+  access,
+  deletion,
+  selected,
+  code,
+}: {
+  modal: Modal;
+  close: () => void;
+  filters: ReturnType<typeof useBudgetFilters>;
+  editor: ReturnType<typeof useExpenseEditor>;
+  access: ReturnType<typeof useFamilyAccess>;
+  deletion: ReturnType<typeof useDeleteExpense>;
+  selected?: Expense;
+  code: string;
+}) {
+  if (!modal) return null;
+  const finish = (action: () => void) => {
+    action();
+    close();
+  };
+  return (
+    <Sheet title={titles[modal]} close={close}>
+      {modal === "period" && (
+        <PeriodFilter
+          pendingPeriod={filters.pendingPeriod}
+          patchPeriod={filters.patchPeriod}
+          apply={() => finish(filters.applyPeriod)}
+          reset={() => finish(filters.resetPeriod)}
+        />
+      )}
+      {modal === "category-filter" && (
+        <CategoryFilter
+          category={filters.filters.category}
+          select={(category) => finish(() => filters.selectCategory(category))}
+        />
+      )}
+      {modal === "category-edit" && (
+        <CategoryGrid
+          value={editor.draft.category}
+          onChange={(category) => finish(() => editor.patchDraft({ category }))}
+        />
+      )}
+      {modal === "date-edit" && (
+        <>
+          <DatePicker
+            value={editor.draft.date}
+            onChange={(date) => editor.patchDraft({ date })}
+          />
+          <Button disabled={!isValidDate(editor.draft.date)} onClick={close}>
+            Готово
+          </Button>
+        </>
+      )}
+      {modal === "discard" && (
+        <>
+          <p className="sheet-description">
+            Вы уже заполнили часть полей. Если закрыть форму, эти изменения не
+            сохранятся.
+          </p>
+          <Button onClick={close}>Продолжить заполнение</Button>
+          <Button subtle onClick={editor.discard}>
+            Закрыть без сохранения
+          </Button>
+        </>
+      )}
+      {modal === "delete" && (
+        <DeleteConfirmation
+          selected={selected}
+          remove={() => deletion.remove(selected)}
+          close={close}
+          busy={deletion.busy}
+        />
+      )}
+      {modal === "change-code" && (
+        <ChangeCodeConfirmation
+          confirm={access.changeCode}
+          close={close}
+          busy={access.busy}
+        />
+      )}
+      {modal === "sessions" && (
+        <SessionsConfirmation
+          confirm={access.endSessions}
+          close={close}
+          busy={access.busy}
+        />
+      )}
+      {modal === "logout" && (
+        <LogoutConfirmation
+          code={code}
+          confirm={access.logout}
+          close={close}
+          busy={access.busy}
+        />
+      )}
+    </Sheet>
+  );
+}
