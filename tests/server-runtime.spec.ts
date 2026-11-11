@@ -240,7 +240,7 @@ test("refresh 401 ends session; anonymous and unmounted scenarios do not refresh
   await expect(page.getByRole("button", { name: "Обновить", exact: true })).toBeVisible();
   await page.evaluate(() => {
     const remove = document.removeEventListener.bind(document);
-    document.removeEventListener = (type, listener, options) => {
+    document.removeEventListener = (...[type, listener, options]: Parameters<Document["removeEventListener"]>) => {
       if (type === "visibilitychange") document.documentElement.dataset.visibilityRemoved = "true";
       remove(type, listener, options);
     };

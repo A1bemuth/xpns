@@ -86,6 +86,7 @@ function BudgetScenario({
   const filters = useBudgetFilters(snapshot.expenses, scene?.filters);
   const editor = useExpenseEditor({
     repository: runtime.repository,
+    refresh,
     route,
     selected,
     modalOpen: !!modal,

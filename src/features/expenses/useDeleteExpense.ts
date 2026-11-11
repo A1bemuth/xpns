@@ -30,7 +30,7 @@ export function useDeleteExpense({
             };
           } catch (error) {
             if (!(error instanceof ConflictError)) throw error;
-            return { snapshot: await repository.read(), conflict: true };
+            return { snapshot: await repository.read(), conflict: !!error.latest };
           }
         },
         (result) => {

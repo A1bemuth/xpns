@@ -25,6 +25,7 @@ type Options = {
   navigate: Navigate;
   confirmDiscard: () => void;
   onSaved: (result: SaveResult) => void;
+  refresh: () => Promise<void>;
   notify: (message: string) => void;
   initialDraft?: Draft;
   initialOriginal?: Expense;
@@ -39,6 +40,7 @@ export function useExpenseEditor({
   navigate,
   confirmDiscard,
   onSaved,
+  refresh,
   notify,
   initialDraft,
   initialOriginal,
@@ -193,8 +195,11 @@ export function useExpenseEditor({
                 : "Не удалось подтвердить сохранение. Ваши поля сохранены. Повторите отправку, чтобы проверить результат без создания дубля",
             );
           }
-        } else if (error instanceof ConflictError) setConflict(error);
-        else setError(saveMessage);
+        } else if (error instanceof ConflictError) {
+          setConflict(error);
+          // Reconcile the history after a confirmed deletion, keeping the draft intact.
+          if (!error.latest) void refresh();
+        } else setError(saveMessage);
       },
     );
   };
