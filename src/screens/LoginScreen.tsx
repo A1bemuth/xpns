@@ -32,7 +32,7 @@ export function LoginScreen({
           Общий бюджет.
         </h1>
         <p className="intro">
-          Введите код вашей семьи.
+          Введите код вашей группы.
           <br />
           Его можно просто вставить.
         </p>
@@ -44,16 +44,16 @@ export function LoginScreen({
           void login();
         }}
       >
-        <label className="field-label" htmlFor="family-code">
-          Код семьи
+        <label className="field-label" htmlFor="group-code">
+          Код группы
         </label>
         <input
-          id="family-code"
+          id="group-code"
           className="text-input code-input"
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          placeholder="Например, VMESTE-2026"
+          placeholder="Например, XPNS-2026"
           value={loginCode}
           onChange={(e) => {
             changeLoginCode(e.target.value);

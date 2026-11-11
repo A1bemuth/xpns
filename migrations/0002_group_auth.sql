@@ -1,5 +1,5 @@
-CREATE TABLE family_access_codes (
-    family_id TEXT PRIMARY KEY NOT NULL REFERENCES families(id),
+CREATE TABLE group_access_codes (
+    group_id TEXT PRIMARY KEY NOT NULL REFERENCES groups(id),
     code_hash TEXT NOT NULL UNIQUE CHECK (
         length(code_hash) = 64 AND code_hash NOT GLOB '*[^0-9a-f]*'
     ),
@@ -8,7 +8,7 @@ CREATE TABLE family_access_codes (
 
 CREATE TABLE sessions (
     id TEXT PRIMARY KEY NOT NULL,
-    family_id TEXT NOT NULL REFERENCES families(id),
+    group_id TEXT NOT NULL REFERENCES groups(id),
     token_hash TEXT NOT NULL UNIQUE CHECK (
         length(token_hash) = 64 AND token_hash NOT GLOB '*[^0-9a-f]*'
     ),
@@ -17,7 +17,7 @@ CREATE TABLE sessions (
     revoked INTEGER NOT NULL DEFAULT 0 CHECK (revoked IN (0, 1))
 ) STRICT;
 
-CREATE INDEX sessions_family_id ON sessions (family_id);
+CREATE INDEX sessions_group_id ON sessions (group_id);
 CREATE INDEX sessions_expires_at ON sessions (expires_at);
 
 -- One persistent, atomic attempt counter per source. No raw IPs or codes.

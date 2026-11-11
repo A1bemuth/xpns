@@ -15,7 +15,7 @@ function expenseFields(input: Record<string, unknown>) {
   return { amount, description, category: category as Expense["category"], date };
 }
 
-async function createExpense(request: Request, db: D1Database, familyId: string) {
+async function createExpense(request: Request, db: D1Database, groupId: string) {
   const input = await readObject(request);
   const { amount, description, category, date } = expenseFields(input);
   const { operationId } = input;
@@ -34,24 +34,24 @@ async function createExpense(request: Request, db: D1Database, familyId: string)
   // roll back both rows. No in-memory lock or check-before-transaction is needed.
   const results = await db.batch([
     db.prepare(`INSERT INTO expenses
-      (id, family_id, amount, description, category, date, version, created_at, updated_at)
+      (id, group_id, amount, description, category, date, version, created_at, updated_at)
       SELECT ?, ?, ?, ?, ?, ?, 1, ?, ?
-      WHERE NOT EXISTS (SELECT 1 FROM expense_operations WHERE family_id = ? AND operation_id = ?)`)
-      .bind(expense.id, familyId, amount, description, category, date, expense.createdAt, expense.createdAt,
-        familyId, operationId),
-    db.prepare(`INSERT INTO expense_operations (family_id, operation_id, request_json, response_json, expense_id)
+      WHERE NOT EXISTS (SELECT 1 FROM expense_operations WHERE group_id = ? AND operation_id = ?)`)
+      .bind(expense.id, groupId, amount, description, category, date, expense.createdAt, expense.createdAt,
+        groupId, operationId),
+    db.prepare(`INSERT INTO expense_operations (group_id, operation_id, request_json, response_json, expense_id)
       SELECT ?, ?, ?, ?, id FROM expenses WHERE id = ?
-      ON CONFLICT(family_id, operation_id) DO NOTHING`)
-      .bind(familyId, operationId, requestJson, responseJson, expense.id),
-    db.prepare("SELECT request_json, response_json FROM expense_operations WHERE family_id = ? AND operation_id = ?")
-      .bind(familyId, operationId),
+      ON CONFLICT(group_id, operation_id) DO NOTHING`)
+      .bind(groupId, operationId, requestJson, responseJson, expense.id),
+    db.prepare("SELECT request_json, response_json FROM expense_operations WHERE group_id = ? AND operation_id = ?")
+      .bind(groupId, operationId),
   ]);
   const saved = results[2].results[0] as { request_json: string; response_json: string };
   if (saved.request_json !== requestJson) throw new ApiError(409, "operation_conflict");
   return json(JSON.parse(saved.response_json), 201);
 }
 
-async function updateExpense(request: Request, db: D1Database, familyId: string, id: string) {
+async function updateExpense(request: Request, db: D1Database, groupId: string, id: string) {
   const input = await readObject(request);
   const { amount, description, category, date } = expenseFields(input);
   const { version } = input;
@@ -60,20 +60,20 @@ async function updateExpense(request: Request, db: D1Database, familyId: string,
     throw new ApiError(400, "invalid_request");
   }
   // Keep the conditional write and conflict snapshot in one transaction so another
-  // edit cannot interleave between them. Both statements enforce family ownership.
+  // edit cannot interleave between them. Both statements enforce group ownership.
   const [updated, current] = await db.batch<Expense>([
     db.prepare(`UPDATE expenses SET amount = ?, description = ?, category = ?, date = ?,
       version = version + 1, updated_at = ?
-      WHERE id = ? AND family_id = ? AND deleted_at IS NULL AND version = ? RETURNING ${FIELDS}`)
-      .bind(amount, description, category, date, new Date().toISOString(), id, familyId, version),
-    db.prepare(`SELECT ${FIELDS} FROM expenses WHERE id = ? AND family_id = ? AND deleted_at IS NULL`).bind(id, familyId),
+      WHERE id = ? AND group_id = ? AND deleted_at IS NULL AND version = ? RETURNING ${FIELDS}`)
+      .bind(amount, description, category, date, new Date().toISOString(), id, groupId, version),
+    db.prepare(`SELECT ${FIELDS} FROM expenses WHERE id = ? AND group_id = ? AND deleted_at IS NULL`).bind(id, groupId),
   ]);
   if (updated.results[0]) return json({ expense: updated.results[0] });
   if (current.results[0]) return json({ error: "version_conflict", expense: current.results[0] }, 409);
   throw new ApiError(404, "not_found");
 }
 
-async function deleteExpense(request: Request, db: D1Database, familyId: string, id: string) {
+async function deleteExpense(request: Request, db: D1Database, groupId: string, id: string) {
   const input = await readObject(request);
   const { version } = input;
   if (Object.keys(input).length !== 1
@@ -85,10 +85,10 @@ async function deleteExpense(request: Request, db: D1Database, familyId: string,
   // Keep the row and its operation result so creation retries never resurrect it.
   const [deleted, current] = await db.batch<Expense>([
     db.prepare(`UPDATE expenses SET deleted_at = ?, updated_at = ?, version = version + 1
-      WHERE id = ? AND family_id = ? AND deleted_at IS NULL AND version = ? RETURNING ${FIELDS}`)
-      .bind(timestamp, timestamp, id, familyId, version),
-    db.prepare(`SELECT ${FIELDS} FROM expenses WHERE id = ? AND family_id = ? AND deleted_at IS NULL`)
-      .bind(id, familyId),
+      WHERE id = ? AND group_id = ? AND deleted_at IS NULL AND version = ? RETURNING ${FIELDS}`)
+      .bind(timestamp, timestamp, id, groupId, version),
+    db.prepare(`SELECT ${FIELDS} FROM expenses WHERE id = ? AND group_id = ? AND deleted_at IS NULL`)
+      .bind(id, groupId),
   ]);
   if (deleted.results[0]) return json({ deleted: true });
   if (current.results[0]) return json({ error: "version_conflict", expense: current.results[0] }, 409);
@@ -102,13 +102,13 @@ export async function handleExpenses(request: Request, db: D1Database): Promise<
   try {
     if (request.method !== "GET") checkCsrf(request);
     if (url.search) throw new ApiError(400, "invalid_request");
-    const family = await requireSession(request, db);
+    const group = await requireSession(request, db);
     if (edit) return request.method === "DELETE"
-      ? await deleteExpense(request, db, family.id, edit[1])
-      : await updateExpense(request, db, family.id, edit[1]);
-    if (request.method === "POST") return await createExpense(request, db, family.id);
+      ? await deleteExpense(request, db, group.id, edit[1])
+      : await updateExpense(request, db, group.id, edit[1]);
+    if (request.method === "POST") return await createExpense(request, db, group.id);
     const rows = await db.prepare(`SELECT ${FIELDS} FROM expenses
-      WHERE family_id = ? AND deleted_at IS NULL ORDER BY date DESC, created_at DESC, id ASC`).bind(family.id).all<Expense>();
+      WHERE group_id = ? AND deleted_at IS NULL ORDER BY date DESC, created_at DESC, id ASC`).bind(group.id).all<Expense>();
     return json({ expenses: rows.results });
   } catch (error) {
     if (error instanceof ApiError) return json({ error: error.message }, error.status, error.headers);

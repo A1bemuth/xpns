@@ -218,7 +218,7 @@ export function AddExpenseScreen({
                   : "Сохранить расход"}
               {!busy && <Check size={20} />}
             </Button>
-            <p className="demo-note">Сохранится в вашем семейном бюджете</p>
+            <p className="demo-note">Сохранится в вашем групповом бюджете</p>
           </BottomActions>
         </>
       )}

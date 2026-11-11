@@ -12,13 +12,13 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
   await db.migrate();
   let origin = await db.start();
   const a = client(() => origin), b = client(() => origin), other = client(() => origin);
-  const family = await a.send("/api/families", "POST", {});
-  assert.equal((await b.send("/api/session", "POST", { code: family.body.code })).status, 200);
-  await other.send("/api/families", "POST", {});
+  const group = await a.send("/api/groups", "POST", {});
+  assert.equal((await b.send("/api/session", "POST", { code: group.body.code })).status, 200);
+  await other.send("/api/groups", "POST", {});
   const post = (who, data = input, headers) => who.send("/api/expenses", "POST", data, headers);
   let created;
 
-  await t.test("creates server fields, shares between sessions and isolates families", async () => {
+  await t.test("creates server fields, shares between sessions and isolates groups", async () => {
     assert.deepEqual((await b.send("/api/expenses")).body, { expenses: [] });
     const before = Date.now();
     created = await post(a);
@@ -31,7 +31,7 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
     assert.deepEqual((await b.send("/api/expenses")).body, { expenses: [expense] });
     assert.deepEqual((await other.send("/api/expenses")).body, { expenses: [] });
     const [[row]] = await db.query("SELECT * FROM expenses;");
-    assert.equal(row.family_id, family.body.family.id);
+    assert.equal(row.group_id, group.body.group.id);
     assert.equal(row.updated_at, expense.createdAt);
     const independent = await post(other, { ...input, amount: 1 });
     assert.equal(independent.status, 201);
@@ -71,7 +71,7 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
 
   await t.test("rejects unauthorized requests and CSRF without writes", async () => {
     const before = await db.query(counts);
-    for (const Cookie of [null, "vmeste_session=bad", `vmeste_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
+    for (const Cookie of [null, "xpns_session=bad", `xpns_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
       for (const method of ["GET", "POST"]) {
         const reply = await a.send("/api/expenses", method, method === "POST" ? input : undefined, { Cookie });
         assert.equal(reply.status, 401);
@@ -95,7 +95,7 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
       ...[null, "travel", 1].map((category) => ({ ...input, category })),
       ...[null, 1, "2026-02-29", "1900-02-29", "2100-02-29", "2026-04-31", "2026-13-01", "2026-1-01", "1899-12-31", "2101-01-01", "2026-01-01T00:00:00Z"].map((date) => ({ ...input, date })),
       ...[null, 1, "", " ", "x".repeat(129), "a/b"].map((operationId) => ({ ...input, operationId })),
-      ...["extra", "family_id", "familyId", "id", "version", "createdAt", "updated_at"].map((key) => ({ ...input, [key]: "injected" }))];
+      ...["extra", "group_id", "groupId", "id", "version", "createdAt", "updated_at"].map((key) => ({ ...input, [key]: "injected" }))];
     for (const data of invalid) {
       const reply = await post(a, data);
       assert.equal(reply.status, 400, JSON.stringify(data));
@@ -104,7 +104,7 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
     assert.equal((await post(a, input, { "Content-Type": "text/plain" })).status, 415);
     assert.equal((await post(a, input, { "Content-Type": null })).status, 415);
     assert.equal((await post(a, { ...input, description: "x".repeat(1024) })).status, 413);
-    for (const method of ["GET", "POST"]) assert.equal((await a.send("/api/expenses?familyId=x", method, method === "POST" ? input : undefined)).status, 400);
+    for (const method of ["GET", "POST"]) assert.equal((await a.send("/api/expenses?groupId=x", method, method === "POST" ? input : undefined)).status, 400);
     assert.deepEqual(await db.query(counts), before);
   });
 
@@ -138,7 +138,7 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
 
   const editPath = () => `/api/expenses/${created.body.expense.id}`;
   const editInput = { amount: 42, description: "Изменено", category: "other", date: "2026-11-11", version: 1 };
-  const snapshot = () => db.query("SELECT * FROM expenses ORDER BY id; SELECT * FROM expense_operations ORDER BY family_id, operation_id;");
+  const snapshot = () => db.query("SELECT * FROM expenses ORDER BY id; SELECT * FROM expense_operations ORDER BY group_id, operation_id;");
 
   await t.test("edits all fields, preserves creation time and creation replay, rejects stale retries", async () => {
     const before = Date.now();
@@ -184,7 +184,7 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
       ...[null, 1, "я".repeat(141), "😀".repeat(71)].map((description) => ({ ...valid, description })),
       ...[null, "travel", 1].map((category) => ({ ...valid, category })),
       ...[null, 1, "2026-02-29", "1900-02-29", "2100-02-29", "2026-04-31", "2026-13-01", "2026-1-01", "1899-12-31", "2101-01-01", "2026-01-01T00:00:00Z"].map((date) => ({ ...valid, date })),
-      ...["extra", "family_id", "familyId", "id", "operationId", "createdAt", "updated_at"].map((key) => ({ ...valid, [key]: "injected" }))];
+      ...["extra", "group_id", "groupId", "id", "operationId", "createdAt", "updated_at"].map((key) => ({ ...valid, [key]: "injected" }))];
     for (const data of invalid) {
       const reply = await a.send(editPath(), "PUT", data);
       assert.equal(reply.status, 400, JSON.stringify(data));
@@ -193,7 +193,7 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
     for (const version of [4, Number.MAX_SAFE_INTEGER]) {
       assert.equal((await a.send(editPath(), "PUT", { ...valid, version })).status, 409);
     }
-    for (const Cookie of [null, "vmeste_session=bad", `vmeste_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
+    for (const Cookie of [null, "xpns_session=bad", `xpns_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
       const reply = await a.send(editPath(), "PUT", valid, { Cookie });
       assert.equal(reply.status, 401);
       assert.deepEqual(reply.body, { error: "unauthorized" });
@@ -213,7 +213,7 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
       assert.equal((await a.send(editPath(), "PUT", valid, { "Content-Type": contentType })).status, 415);
     }
     assert.equal((await a.send(editPath(), "PUT", { ...valid, description: "x".repeat(1024) })).status, 413);
-    assert.equal((await a.send(editPath() + "?familyId=x", "PUT", valid)).status, 400);
+    assert.equal((await a.send(editPath() + "?groupId=x", "PUT", valid)).status, 400);
     assert.deepEqual(await snapshot(), saved);
   });
 
@@ -233,13 +233,13 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
     const valid = { version: 3 };
     const invalid = ["{", null, [], {}, true,
       ...[0, -1, 1.5, "3", null, Number.MAX_SAFE_INTEGER + 1].map((version) => ({ version })),
-      ...["extra", "family_id", "familyId", "id", "operationId", "deleted_at"].map((key) => ({ ...valid, [key]: "injected" }))];
+      ...["extra", "group_id", "groupId", "id", "operationId", "deleted_at"].map((key) => ({ ...valid, [key]: "injected" }))];
     for (const data of invalid) {
       const reply = await a.send(editPath(), "DELETE", data);
       assert.equal(reply.status, 400, JSON.stringify(data));
       assert.deepEqual(reply.body, { error: "invalid_request" });
     }
-    for (const Cookie of [null, "vmeste_session=bad", `vmeste_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
+    for (const Cookie of [null, "xpns_session=bad", `xpns_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
       const reply = await a.send(editPath(), "DELETE", valid, { Cookie });
       assert.equal(reply.status, 401);
       assert.deepEqual(reply.body, { error: "unauthorized" });
@@ -259,7 +259,7 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
       assert.equal((await a.send(editPath(), "DELETE", valid, { "Content-Type": contentType })).status, 415);
     }
     assert.equal((await a.send(editPath(), "DELETE", { ...valid, extra: "x".repeat(1024) })).status, 413);
-    assert.equal((await a.send(editPath() + "?familyId=x", "DELETE", valid)).status, 400);
+    assert.equal((await a.send(editPath() + "?groupId=x", "DELETE", valid)).status, 400);
     const expense = (await a.send("/api/expenses")).body.expenses.find((row) => row.id === created.body.expense.id);
     for (const version of [1, 4, Number.MAX_SAFE_INTEGER]) {
       const reply = await a.send(editPath(), "DELETE", { version });
@@ -295,7 +295,7 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
     assert.deepEqual(after[1], saved[1]);
     for (const who of [a, b]) {
       assert.deepEqual((await who.send("/api/expenses")).body.expenses.map((row) => row.id).sort(),
-        saved[0].filter((row) => row.family_id === family.body.family.id && row.id !== original.id).map((row) => row.id).sort());
+        saved[0].filter((row) => row.group_id === group.body.group.id && row.id !== original.id).map((row) => row.id).sort());
     }
     for (const method of ["PUT", "DELETE"]) {
       for (const version of [3, 4]) {

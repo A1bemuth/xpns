@@ -10,11 +10,11 @@ export function BudgetHeader({
     <>
       <header className="budget-header">
         <button
-          className="family-heading"
-          onClick={() => navigate("/family")}
-          aria-label="Открыть меню семьи"
+          className="group-heading"
+          onClick={() => navigate("/group")}
+          aria-label="Открыть меню группы"
         >
-          <span className="family-avatar">
+          <span className="group-avatar">
             <UsersRound size={21} strokeWidth={1.5} />
           </span>
           <span>

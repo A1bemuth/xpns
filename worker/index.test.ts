@@ -23,8 +23,8 @@ describe("health check failures", () => {
 
 describe("auth infrastructure failures", () => {
   it.each([
-    ["POST", "/api/families", {}],
-    ["POST", "/api/session", { code: "VMESTE-0000-0000-0000-0000-0000-0000-0000-0000" }],
+    ["POST", "/api/groups", {}],
+    ["POST", "/api/session", { code: "XPNS-0000-0000-0000-0000-0000-0000-0000-0000" }],
     ["GET", "/api/session", undefined],
     ["GET", "/api/expenses", undefined],
     ["POST", "/api/expenses", {}],
@@ -34,7 +34,7 @@ describe("auth infrastructure failures", () => {
     const env = { DB: { prepare: vi.fn(() => { throw new Error("private D1 details"); }) } } as unknown as Env;
     const response = await worker.fetch(new Request(`https://example.test${path}`, {
       method,
-      headers: { Origin: "https://example.test", "Content-Type": "application/json", Cookie: `vmeste_session=${"a".repeat(64)}` },
+      headers: { Origin: "https://example.test", "Content-Type": "application/json", Cookie: `xpns_session=${"a".repeat(64)}` },
       body: body === undefined ? undefined : JSON.stringify(body),
     }), env);
     expect(response.status).toBe(503);
@@ -44,7 +44,7 @@ describe("auth infrastructure failures", () => {
   });
 });
 
-it.each([["GET", "/api/families"], ["PUT", "/api/session"], ["constructor", "/api/session"]])(
+it.each([["GET", "/api/groups"], ["PUT", "/api/session"], ["constructor", "/api/session"]])(
   "returns the existing JSON 404 for unsupported %s %s", async (method, path) => {
     const env = { DB: {} } as Env;
     const response = await worker.fetch(new Request(`http://localhost${path}`, { method }), env);

@@ -50,7 +50,7 @@ export function Welcome({ navigate }: { navigate: (path: string) => void }) {
       </div>
       <BottomActions>
         <Button onClick={() => navigate("/created")}>
-          Создать семейный бюджет <ArrowRight size={20} />
+          Создать групповой бюджет <ArrowRight size={20} />
         </Button>
         <Button secondary onClick={() => navigate("/login")}>
           Войти по коду

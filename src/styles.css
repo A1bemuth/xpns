@@ -286,7 +286,7 @@ h2 {
   flex-direction: column;
   gap: 12px;
 }
-.family-code {
+.group-code {
   font-size: 25px;
   font-weight: 600;
   letter-spacing: 1px;
@@ -369,7 +369,7 @@ textarea {
   justify-content: space-between;
   margin: 8px 0 28px;
 }
-.family-heading {
+.group-heading {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -379,14 +379,14 @@ textarea {
   font-size: 16px;
   font-weight: 600;
 }
-.family-heading small {
+.group-heading small {
   display: block;
   font-size: 12px;
   color: var(--muted);
   font-weight: 400;
   margin-top: 4px;
 }
-.family-avatar {
+.group-avatar {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1041,27 +1041,27 @@ textarea {
   margin-top: 16px;
   font-size: 14px;
 }
-.family-intro .large-icon {
+.group-intro .large-icon {
   margin-bottom: 20px;
 }
-.family-intro h1 {
+.group-intro h1 {
   margin-bottom: 14px;
 }
-.family-intro .intro {
+.group-intro .intro {
   font-size: 16px;
   max-width: 280px;
 }
-.family-code-card {
+.group-code-card {
   flex-direction: row;
   align-items: center;
   padding: 22px 18px;
   gap: 0;
 }
-.family-code-card > div {
+.group-code-card > div {
   flex: 1;
   min-width: 0;
 }
-.family-code-card .family-code {
+.group-code-card .group-code {
   display: block;
   font-size: 21px;
   margin-top: 8px;
@@ -1113,7 +1113,7 @@ textarea {
   font-size: 12px;
   color: var(--muted);
 }
-.family-footer {
+.group-footer {
   text-align: center;
   font-size: 24px;
   font-weight: 700;
@@ -1121,7 +1121,7 @@ textarea {
   margin: auto 0 12px;
   padding-top: 24px;
 }
-.family-footer span {
+.group-footer span {
   display: block;
   font-size: 12px;
   color: var(--muted);
@@ -1129,7 +1129,7 @@ textarea {
   letter-spacing: 0;
   margin-top: 7px;
 }
-.family-screen > .catalog-link {
+.group-screen > .catalog-link {
   margin-bottom: 12px;
 }
 .sheet {
@@ -1465,7 +1465,7 @@ textarea {
     padding: 10px 11px;
     font-size: 12px;
   }
-  .family-code-card .family-code {
+  .group-code-card .group-code {
     font-size: 19px;
   }
   .summary-label {

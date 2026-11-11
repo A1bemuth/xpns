@@ -1,7 +1,7 @@
 import type { BudgetRuntime } from "../app/runtime";
 import { LocalBudgetRepository } from "../data/localBudgetRepository";
 import { seedSnapshot } from "../model";
-import { DemoFamilyAccess } from "./demoFamilyAccess";
+import { DemoGroupAccess } from "./demoGroupAccess";
 
 export function memoryRuntime(snapshot = seedSnapshot()): BudgetRuntime {
   const repository = new LocalBudgetRepository(undefined, snapshot);
@@ -9,7 +9,7 @@ export function memoryRuntime(snapshot = seedSnapshot()): BudgetRuntime {
     mode: "demo",
     capabilities: { rotateCode: true, endOtherSessions: true },
     repository,
-    access: new DemoFamilyAccess(repository),
+    access: new DemoGroupAccess(repository),
     snapshot,
   };
 }
@@ -26,7 +26,7 @@ export async function createDemoRuntime(): Promise<BudgetRuntime> {
       mode: "demo",
       capabilities: { rotateCode: true, endOtherSessions: true },
       repository,
-      access: new DemoFamilyAccess(repository),
+      access: new DemoGroupAccess(repository),
       snapshot: await repository.read(),
     };
   } catch {

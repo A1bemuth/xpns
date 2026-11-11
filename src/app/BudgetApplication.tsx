@@ -1,7 +1,7 @@
 import { CircleCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, IconButton, PageHeader } from "../components";
-import { useFamilyAccess } from "../features/access/useFamilyAccess";
+import { useGroupAccess } from "../features/access/useGroupAccess";
 import { useDeleteExpense } from "../features/expenses/useDeleteExpense";
 import { useExpenseEditor } from "../features/expenses/useExpenseEditor";
 import { useBudgetFilters } from "../features/filters/useBudgetFilters";
@@ -9,7 +9,7 @@ import { AddExpenseScreen } from "../screens/AddExpenseScreen";
 import { CreatedScreen } from "../screens/CreatedScreen";
 import { EditExpenseScreen } from "../screens/EditExpenseScreen";
 import { ExpenseDetailScreen } from "../screens/ExpenseDetailScreen";
-import { FamilyScreen } from "../screens/FamilyScreen";
+import { GroupScreen } from "../screens/GroupScreen";
 import { HistoryScreen } from "../screens/HistoryScreen";
 import { LoginScreen } from "../screens/LoginScreen";
 import { PreviewBar } from "../screens/PreviewBar";
@@ -74,7 +74,7 @@ export function BudgetApplication({
       filters.revealExpense(expense);
     },
   });
-  const access = useFamilyAccess({
+  const access = useGroupAccess({
     access: runtime.access,
     code: snapshot.code,
     accept: setSnapshot,
@@ -187,9 +187,9 @@ export function BudgetApplication({
           openDate={() => setModal("date-edit")}
         />
       );
-    if (route === "/family")
+    if (route === "/group")
       return (
-        <FamilyScreen
+        <GroupScreen
           code={snapshot.code}
           navigate={navigate}
           copyCode={access.copyCode}

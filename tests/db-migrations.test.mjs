@@ -4,17 +4,17 @@ import { categories, MAX_AMOUNT, TIME_ZONE } from "../src/model.ts";
 import { localD1, firstMigration, authMigration, expensesMigration, deletionMigration } from "./local-d1.mjs";
 
 const timestamp = "2026-11-11T17:00:00.000Z";
-const family = {
-  id: "family-1",
+const group = {
+  id: "group-1",
   currency: "VND",
   time_zone: TIME_ZONE,
   created_at: timestamp,
 };
 const expense = {
   id: "expense-1",
-  family_id: family.id,
+  group_id: group.id,
   amount: MAX_AMOUNT,
-  description: "Покупки для семьи",
+  description: "Покупки для группы",
   category: "groceries",
   date: "2026-11-12",
   version: 1,
@@ -37,29 +37,29 @@ test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) =>
   const { stage, migrate, query } = await localD1(t);
   await stage(firstMigration);
 
-  await t.test("applies to an empty database and round-trips a family and expense", async () => {
+  await t.test("applies to an empty database and round-trips a group and expense", async () => {
     await migrate();
-    assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses;"), [[], []]);
-    // Exercise family defaults, and keep the expense date distinct from its UTC timestamp.
-    await query(insert("families", { id: family.id, created_at: timestamp }) + insert("expenses", expense));
-    assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses;"), [[family], [expense]]);
+    assert.deepEqual(await query("SELECT * FROM groups; SELECT * FROM expenses;"), [[], []]);
+    // Exercise group defaults, and keep the expense date distinct from its UTC timestamp.
+    await query(insert("groups", { id: group.id, created_at: timestamp }) + insert("expenses", expense));
+    assert.deepEqual(await query("SELECT * FROM groups; SELECT * FROM expenses;"), [[group], [expense]]);
   });
 
-  await t.test("upgrades the populated first schema without changing families or expenses", async () => {
+  await t.test("upgrades the populated first schema without changing groups or expenses", async () => {
     await stage(authMigration);
     await migrate();
-    assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses;"), [[family], [expense]]);
-    assert.deepEqual(await query("SELECT * FROM family_access_codes; SELECT * FROM sessions;"), [[], []]);
+    assert.deepEqual(await query("SELECT * FROM groups; SELECT * FROM expenses;"), [[group], [expense]]);
+    assert.deepEqual(await query("SELECT * FROM group_access_codes; SELECT * FROM sessions;"), [[], []]);
   });
 
   await t.test("expense operations migration preserves existing rows", async () => {
     await stage(expensesMigration);
     await migrate();
-    assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses; SELECT * FROM expense_operations;"), [[family], [expense], []]);
+    assert.deepEqual(await query("SELECT * FROM groups; SELECT * FROM expenses; SELECT * FROM expense_operations;"), [[group], [expense], []]);
   });
 
   const operation = {
-    family_id: family.id, operation_id: "existing-operation",
+    group_id: group.id, operation_id: "existing-operation",
     request_json: '{"amount":1}', response_json: '{"expense":{"id":"expense-1","version":1}}',
     expense_id: expense.id,
   };
@@ -73,20 +73,20 @@ test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) =>
 
   await t.test("reapplying migrations preserves rows and records each migration only once", async () => {
     await migrate();
-    assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses;"), [[family], [expense]]);
+    assert.deepEqual(await query("SELECT * FROM groups; SELECT * FROM expenses;"), [[group], [expense]]);
     assert.deepEqual(await query("SELECT * FROM expense_operations;"), [[operation]]);
     assert.deepEqual(await query("SELECT name FROM d1_migrations ORDER BY id;"),
       [[{ name: firstMigration }, { name: authMigration }, { name: expensesMigration }, { name: deletionMigration }]]);
   });
 
-  await t.test("requires every field and indexes family history in date/creation order", async () => {
-    const [familyColumns, expenseColumns, indexColumns] = await query(`
-      PRAGMA table_info(families);
+  await t.test("requires every field and indexes group history in date/creation order", async () => {
+    const [groupColumns, expenseColumns, indexColumns] = await query(`
+      PRAGMA table_info(groups);
       PRAGMA table_info(expenses);
-      PRAGMA index_info(expenses_family_date_created_at);
+      PRAGMA index_info(expenses_group_date_created_at);
     `);
-    for (const column of [...familyColumns, ...expenseColumns]) assert.equal(column.notnull, column.name === "deleted_at" ? 0 : 1, column.name);
-    assert.deepEqual(indexColumns.map((column) => column.name), ["family_id", "date", "created_at"]);
+    for (const column of [...groupColumns, ...expenseColumns]) assert.equal(column.notnull, column.name === "deleted_at" ? 0 : 1, column.name);
+    assert.deepEqual(indexColumns.map((column) => column.name), ["group_id", "date", "created_at"]);
   });
 
   await t.test("accepts all model categories, amount bounds, empty/140-character descriptions and leap dates", async () => {
@@ -105,7 +105,7 @@ test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) =>
   });
 
   const invalidExpenses = [
-    ["unknown family", { family_id: "missing-family" }, /FOREIGN KEY constraint failed/i],
+    ["unknown group", { group_id: "missing-group" }, /FOREIGN KEY constraint failed/i],
     ["unknown category", { category: "travel" }],
     ...[0, -1, MAX_AMOUNT + 1, 1.5, "invalid"].map((amount) => [`amount ${amount}`, { amount }]),
     ...[0, -1, 1.5, "invalid"].map((version) => [`version ${version}`, { version }]),
@@ -125,8 +125,8 @@ test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) =>
   }
 
   for (const changes of [{ currency: "USD" }, { time_zone: "UTC" }]) {
-    await t.test(`rejects unsupported family ${Object.keys(changes)[0]}`, async () => {
-      await assert.rejects(query(insert("families", { ...family, id: "invalid-family", ...changes })),
+    await t.test(`rejects unsupported group ${Object.keys(changes)[0]}`, async () => {
+      await assert.rejects(query(insert("groups", { ...group, id: "invalid-group", ...changes })),
         (failure) => {
           assert.match(`${failure.stdout}\n${failure.stderr}`, /CHECK constraint failed/i);
           return true;
@@ -135,38 +135,38 @@ test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) =>
   }
 
   await t.test("failed inserts leave no rows", async () => {
-    assert.deepEqual(await query("SELECT * FROM expenses WHERE id = 'invalid-expense'; SELECT * FROM families WHERE id = 'invalid-family';"), [[], []]);
+    assert.deepEqual(await query("SELECT * FROM expenses WHERE id = 'invalid-expense'; SELECT * FROM groups WHERE id = 'invalid-group';"), [[], []]);
   });
 
-  const access = { family_id: family.id, code_hash: "a".repeat(64), created_at: 1 };
-  const session = { id: "session-1", family_id: family.id, token_hash: "b".repeat(64), created_at: 1, expires_at: 2, revoked: 0 };
+  const access = { group_id: group.id, code_hash: "a".repeat(64), created_at: 1 };
+  const session = { id: "session-1", group_id: group.id, token_hash: "b".repeat(64), created_at: 1, expires_at: 2, revoked: 0 };
   await t.test("auth tables require fields, enforce foreign keys and index lookups and expiry", async () => {
-    await query(insert("family_access_codes", access) + insert("sessions", session));
-    assert.deepEqual(await query("SELECT * FROM family_access_codes; SELECT * FROM sessions;"), [[access], [session]]);
-    const [codes, sessions, limits, familyIndex, expiryIndex, limitExpiryIndex, codeKeys, sessionKeys] = await query(`
-      PRAGMA table_info(family_access_codes); PRAGMA table_info(sessions); PRAGMA table_info(login_rate_limits);
-      PRAGMA index_info(sessions_family_id); PRAGMA index_info(sessions_expires_at);
+    await query(insert("group_access_codes", access) + insert("sessions", session));
+    assert.deepEqual(await query("SELECT * FROM group_access_codes; SELECT * FROM sessions;"), [[access], [session]]);
+    const [codes, sessions, limits, groupIndex, expiryIndex, limitExpiryIndex, codeKeys, sessionKeys] = await query(`
+      PRAGMA table_info(group_access_codes); PRAGMA table_info(sessions); PRAGMA table_info(login_rate_limits);
+      PRAGMA index_info(sessions_group_id); PRAGMA index_info(sessions_expires_at);
       PRAGMA index_info(login_rate_limits_expires_at);
-      PRAGMA foreign_key_list(family_access_codes); PRAGMA foreign_key_list(sessions);
+      PRAGMA foreign_key_list(group_access_codes); PRAGMA foreign_key_list(sessions);
     `);
     for (const column of [...codes, ...sessions, ...limits]) assert.equal(column.notnull, 1, column.name);
-    assert.deepEqual(familyIndex.map((c) => c.name), ["family_id"]);
+    assert.deepEqual(groupIndex.map((c) => c.name), ["group_id"]);
     assert.deepEqual(expiryIndex.map((c) => c.name), ["expires_at"]);
     assert.deepEqual(limitExpiryIndex.map((c) => c.name), ["expires_at"]);
     for (const keys of [codeKeys, sessionKeys]) {
-      assert.equal(keys[0].table, "families");
-      assert.equal(keys[0].from, "family_id");
+      assert.equal(keys[0].table, "groups");
+      assert.equal(keys[0].from, "group_id");
       assert.equal(keys[0].to, "id");
     }
-    await query(insert("families", { id: "family-2", created_at: timestamp }));
+    await query(insert("groups", { id: "group-2", created_at: timestamp }));
   });
 
   const invalidAuth = [
-    ["code references a missing family", "family_access_codes", { ...access, family_id: "missing" }],
-    ["one code per family", "family_access_codes", { ...access, code_hash: "c".repeat(64) }],
-    ["unique code hash", "family_access_codes", { ...access, family_id: "family-2" }],
-    ["invalid code hash", "family_access_codes", { ...access, family_id: "family-2", code_hash: "z".repeat(64) }],
-    ["session references a missing family", "sessions", { ...session, id: "new", token_hash: "c".repeat(64), family_id: "missing" }],
+    ["code references a missing group", "group_access_codes", { ...access, group_id: "missing" }],
+    ["one code per group", "group_access_codes", { ...access, code_hash: "c".repeat(64) }],
+    ["unique code hash", "group_access_codes", { ...access, group_id: "group-2" }],
+    ["invalid code hash", "group_access_codes", { ...access, group_id: "group-2", code_hash: "z".repeat(64) }],
+    ["session references a missing group", "sessions", { ...session, id: "new", token_hash: "c".repeat(64), group_id: "missing" }],
     ["unique session ID", "sessions", { ...session, token_hash: "c".repeat(64) }],
     ["unique token hash", "sessions", { ...session, id: "new" }],
     ["invalid token hash", "sessions", { ...session, id: "new", token_hash: "raw-token" }],

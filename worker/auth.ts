@@ -1,10 +1,10 @@
 import { ApiError, checkCsrf, json, readObject } from "./http";
 
-const COOKIE_NAME = "vmeste_session";
+const COOKIE_NAME = "xpns_session";
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_ATTEMPTS = 10;
-const FAMILY_FIELDS = "id, currency, time_zone AS timeZone, created_at AS createdAt";
+const GROUP_FIELDS = "id, currency, time_zone AS timeZone, created_at AS createdAt";
 
 function hex(bytes: Uint8Array) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -54,31 +54,31 @@ async function limitLogin(request: Request, db: D1Database) {
   }
 }
 
-async function newSession(db: D1Database, familyId: string, now: number) {
+async function newSession(db: D1Database, groupId: string, now: number) {
   const token = randomSecret(32);
   const expiresAt = now + SESSION_SECONDS * 1000;
   const statement = db.prepare(`INSERT INTO sessions
-    (id, family_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)`)
-    .bind(crypto.randomUUID(), familyId, await hash("session", token), now, expiresAt);
+    (id, group_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)`)
+    .bind(crypto.randomUUID(), groupId, await hash("session", token), now, expiresAt);
   return { token, expiresAt, statement };
 }
 
-async function createFamily(request: Request, db: D1Database) {
+async function createGroup(request: Request, db: D1Database) {
   const input = await readObject(request);
   if (Object.keys(input).length !== 0) throw new ApiError(400, "invalid_request");
   const now = Date.now();
   const id = crypto.randomUUID();
-  const code = `VMESTE-${randomSecret(16).toUpperCase().match(/.{4}/g)!.join("-")}`;
+  const code = `XPNS-${randomSecret(16).toUpperCase().match(/.{4}/g)!.join("-")}`;
   const session = await newSession(db, id, now);
-  // D1 batch is a transaction: a failed code/session insert rolls back the family.
+  // D1 batch is a transaction: a failed code/session insert rolls back the group.
   const results = await db.batch([
-    db.prepare(`INSERT INTO families (id, created_at) VALUES (?, ?) RETURNING ${FAMILY_FIELDS}`)
+    db.prepare(`INSERT INTO groups (id, created_at) VALUES (?, ?) RETURNING ${GROUP_FIELDS}`)
       .bind(id, new Date(now).toISOString()),
-    db.prepare("INSERT INTO family_access_codes (family_id, code_hash, created_at) VALUES (?, ?, ?)")
+    db.prepare("INSERT INTO group_access_codes (group_id, code_hash, created_at) VALUES (?, ?, ?)")
       .bind(id, await hash("access-code", code), now),
     session.statement,
   ]);
-  return json({ family: results[0].results[0], code, session: { expiresAt: new Date(session.expiresAt).toISOString() } },
+  return json({ group: results[0].results[0], code, session: { expiresAt: new Date(session.expiresAt).toISOString() } },
     201, { "Set-Cookie": cookie(request, session.token, session.expiresAt) });
 }
 
@@ -90,17 +90,17 @@ async function login(request: Request, db: D1Database) {
     throw new ApiError(400, "invalid_request");
   }
   const code = input.code.trim().toUpperCase();
-  if (!/^VMESTE-(?:[0-9A-F]{4}-){7}[0-9A-F]{4}$/.test(code)) {
+  if (!/^XPNS-(?:[0-9A-F]{4}-){7}[0-9A-F]{4}$/.test(code)) {
     throw new ApiError(400, "invalid_request");
   }
-  const access = await db.prepare("SELECT family_id FROM family_access_codes WHERE code_hash = ?")
-    .bind(await hash("access-code", code)).first<{ family_id: string }>();
+  const access = await db.prepare("SELECT group_id FROM group_access_codes WHERE code_hash = ?")
+    .bind(await hash("access-code", code)).first<{ group_id: string }>();
   if (!access) throw new ApiError(401, "unauthorized");
-  const session = await newSession(db, access.family_id, Date.now());
+  const session = await newSession(db, access.group_id, Date.now());
   await session.statement.run();
-  const family = await db.prepare(`SELECT ${FAMILY_FIELDS} FROM families WHERE id = ?`)
-    .bind(access.family_id).first();
-  return json({ family, session: { expiresAt: new Date(session.expiresAt).toISOString() } },
+  const group = await db.prepare(`SELECT ${GROUP_FIELDS} FROM groups WHERE id = ?`)
+    .bind(access.group_id).first();
+  return json({ group, session: { expiresAt: new Date(session.expiresAt).toISOString() } },
     200, { "Set-Cookie": cookie(request, session.token, session.expiresAt) });
 }
 
@@ -109,7 +109,7 @@ export async function requireSession(request: Request, db: D1Database) {
   if (!token) throw new ApiError(401, "unauthorized");
   const row = await db.prepare(`SELECT f.id, f.currency, f.time_zone AS timeZone,
     f.created_at AS createdAt, s.expires_at AS expiresAt FROM sessions s
-    JOIN families f ON f.id = s.family_id
+    JOIN groups f ON f.id = s.group_id
     WHERE s.token_hash = ? AND s.revoked = 0 AND s.expires_at > ?`)
     .bind(await hash("session", token), Date.now())
     .first<{ id: string; currency: string; timeZone: string; createdAt: string; expiresAt: number }>();
@@ -118,8 +118,8 @@ export async function requireSession(request: Request, db: D1Database) {
 }
 
 async function currentSession(request: Request, db: D1Database) {
-  const { expiresAt, ...family } = await requireSession(request, db);
-  return json({ family, session: { expiresAt: new Date(expiresAt).toISOString() } });
+  const { expiresAt, ...group } = await requireSession(request, db);
+  return json({ group, session: { expiresAt: new Date(expiresAt).toISOString() } });
 }
 
 async function logout(request: Request, db: D1Database) {
@@ -134,7 +134,7 @@ async function logout(request: Request, db: D1Database) {
 export async function handleAuth(request: Request, db: D1Database): Promise<Response | null> {
   const url = new URL(request.url);
   let action: typeof currentSession | undefined;
-  if (url.pathname === "/api/families" && request.method === "POST") action = createFamily;
+  if (url.pathname === "/api/groups" && request.method === "POST") action = createGroup;
   if (url.pathname === "/api/session") {
     switch (request.method) {
       case "GET": action = currentSession; break;

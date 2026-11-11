@@ -2,10 +2,10 @@ import { useState } from "react";
 import type { Navigate } from "../../app/types";
 import { useAsyncAction } from "../../app/useAsyncAction";
 import type { Snapshot } from "../../model";
-import { InvalidCodeError, type FamilyAccess } from "../../repository";
+import { InvalidCodeError, type GroupAccess } from "../../repository";
 
 type Options = {
-  access: FamilyAccess;
+  access: GroupAccess;
   code: string | null;
   accept: (snapshot: Snapshot) => void;
   navigate: Navigate;
@@ -14,7 +14,7 @@ type Options = {
   initialCode?: string;
   initialError?: string;
 };
-export function useFamilyAccess({
+export function useGroupAccess({
   access,
   code,
   accept,
@@ -41,7 +41,7 @@ export function useFamilyAccess({
           setError("Не удалось сохранить вход в браузере. Попробуйте ещё раз.");
       },
     );
-  const familyAction = (
+  const groupAction = (
     operation: () => Promise<Snapshot | void>,
     success: string,
     path?: string,
@@ -78,20 +78,20 @@ export function useFamilyAccess({
       setLoginError("");
       void enter(loginCode);
     },
-    logout: () => familyAction(() => access.leave(), "", "/welcome"),
+    logout: () => groupAction(() => access.leave(), "", "/welcome"),
     changeCode: () =>
-      familyAction(
+      groupAction(
         () => access.rotateCode(),
-        "Демо-код изменён. Новый код — в меню семьи.",
+        "Демо-код изменён. Новый код — в меню группы.",
       ),
     endSessions: () =>
-      familyAction(
+      groupAction(
         () => access.endOtherSessions(),
         "Демонстрация: другие сессии завершены.",
       ),
     copyCode: async () => {
       if (code === null) {
-        notify("Код семьи недоступен. Используйте сохранённую копию.");
+        notify("Код группы недоступен. Используйте сохранённую копию.");
         return;
       }
       try {

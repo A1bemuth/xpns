@@ -2,7 +2,7 @@ import { Button, CategoryGrid, DatePicker, Sheet } from "../components";
 import { ChangeCodeConfirmation } from "../features/access/ChangeCodeConfirmation";
 import { LogoutConfirmation } from "../features/access/LogoutConfirmation";
 import { SessionsConfirmation } from "../features/access/SessionsConfirmation";
-import type { useFamilyAccess } from "../features/access/useFamilyAccess";
+import type { useGroupAccess } from "../features/access/useGroupAccess";
 import { DeleteConfirmation } from "../features/expenses/DeleteConfirmation";
 import type { useDeleteExpense } from "../features/expenses/useDeleteExpense";
 import type { useExpenseEditor } from "../features/expenses/useExpenseEditor";
@@ -19,7 +19,7 @@ const titles: Record<NonNullable<Modal>, string> = {
   "date-edit": "Дата расхода",
   discard: "Оставить на потом?",
   delete: "Удалить этот расход?",
-  "change-code": "Сменить код семьи?",
+  "change-code": "Сменить код группы?",
   sessions: "Завершить другие сессии?",
   logout: "Выйти из бюджета?",
 };
@@ -37,7 +37,7 @@ export function BudgetSheets({
   close: () => void;
   filters: ReturnType<typeof useBudgetFilters>;
   editor: ReturnType<typeof useExpenseEditor>;
-  access: ReturnType<typeof useFamilyAccess>;
+  access: ReturnType<typeof useGroupAccess>;
   deletion: ReturnType<typeof useDeleteExpense>;
   selected?: Expense;
   code: string | null;

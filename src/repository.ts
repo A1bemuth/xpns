@@ -19,7 +19,7 @@ export interface BudgetRepository {
 }
 
 /** Access is separate from expense persistence. Runtime capabilities describe supported actions. */
-export interface FamilyAccess {
+export interface GroupAccess {
   enter(code?: string): Promise<Snapshot>;
   leave(): Promise<Snapshot>;
   rotateCode(): Promise<Snapshot>;

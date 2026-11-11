@@ -1,8 +1,8 @@
 import type { LocalBudgetRepository } from "../data/localBudgetRepository";
-import { InvalidCodeError, type FamilyAccess } from "../repository";
+import { InvalidCodeError, type GroupAccess } from "../repository";
 
 /** This code check is a prototype interaction, never an authorization mechanism. */
-export class DemoFamilyAccess implements FamilyAccess {
+export class DemoGroupAccess implements GroupAccess {
   constructor(private repository: LocalBudgetRepository) {}
 
   async enter(code?: string) {
@@ -21,7 +21,7 @@ export class DemoFamilyAccess implements FamilyAccess {
 
   rotateCode() {
     return this.repository.changeCode(
-      `VMESTE-${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
+      `XPNS-${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
     );
   }
 

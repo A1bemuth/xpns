@@ -17,7 +17,7 @@ export function Catalogue() {
         местах<span className="accent-dot">.</span>
       </h1>
       <p className="intro">
-        Экраны и состояния «Вместе».
+        Экраны и состояния «xpns».
         <br />
         Каждый пример можно попробовать.
       </p>

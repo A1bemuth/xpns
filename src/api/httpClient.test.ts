@@ -5,10 +5,10 @@ const json = (body: unknown, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...headers } });
 
 it("sends JSON and same-origin cookies without caching or following redirects", async () => {
-  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(json({ family: { id: "family" }, code: "secret" }, 201));
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(json({ group: { id: "group" }, code: "secret" }, 201));
   const client = new HttpClient(fetcher);
-  expect(await client.request("/api/families", { method: "POST", body: {} })).toEqual({ family: { id: "family" }, code: "secret" });
-  expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/families", expect.objectContaining({
+  expect(await client.request("/api/groups", { method: "POST", body: {} })).toEqual({ group: { id: "group" }, code: "secret" });
+  expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/groups", expect.objectContaining({
     method: "POST", body: "{}", credentials: "same-origin", cache: "no-store", redirect: "error",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
   }));

@@ -19,12 +19,12 @@ describe("local repository", () => {
     const repo = new LocalBudgetRepository(storage);
     const before = total((await repo.read()).expenses);
     await repo.setSession(true);
-    await repo.changeCode("VMESTE-1234");
+    await repo.changeCode("XPNS-1234");
     const saved = await repo.save(draft);
     expect(total(saved.snapshot.expenses)).toBe(before + 1000000);
     const other = new LocalBudgetRepository(storage);
     expect((await other.read()).session).toBe(true);
-    expect((await other.read()).code).toBe("VMESTE-1234");
+    expect((await other.read()).code).toBe("XPNS-1234");
     const edited = await other.save(
       { ...draft, amount: "2000000" },
       saved.expense,

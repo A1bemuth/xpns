@@ -10,7 +10,7 @@ export function LogoutConfirmation({ code, confirm, close, busy }: Props) {
   return (
     <>
       <p className="sheet-description">
-        Расходы останутся в этом браузере. Для возвращения понадобится код семьи
+        Расходы останутся в этом браузере. Для возвращения понадобится код группы
         — {code}.
       </p>
       <Button onClick={confirm} busy={busy}>

@@ -31,12 +31,12 @@ export function CreatedScreen({
           вместе<span className="accent-dot">.</span>
         </h1>
         <p className="intro">
-          У вашей семьи есть свой бюджет.
+          У вашей группы есть свой бюджет.
           <br />И код, с которого всё начинается.
         </p>
         <div className="code-card">
           <span className="eyebrow">КОД СЕМЬИ</span>
-          <strong className="family-code">{code ?? "Код недоступен"}</strong>
+          <strong className="group-code">{code ?? "Код недоступен"}</strong>
           <Button secondary onClick={copyCode} disabled={code === null}>
             <Copy size={18} /> Скопировать код
           </Button>

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { authMigration, firstMigration, localD1 } from "./local-d1.mjs";
 
 const digest = (kind, value) => createHash("sha256").update(`${kind}:${value}`).digest("hex");
-const wrongCode = "VMESTE-0000-0000-0000-0000-0000-0000-0000-0000";
+const wrongCode = "XPNS-0000-0000-0000-0000-0000-0000-0000-0000";
 
 function checkCookie(header, secure, deleted = false) {
   assert.match(header, /; HttpOnly(?:;|$)/);
@@ -17,7 +17,7 @@ function checkCookie(header, secure, deleted = false) {
   assert.match(header, /; Expires=/);
 }
 
-test("family authorization through a real Worker and isolated local D1", { timeout: 240_000 }, async (t) => {
+test("group authorization through a real Worker and isolated local D1", { timeout: 240_000 }, async (t) => {
   const db = await localD1(t);
   await db.stage(firstMigration);
   await db.stage(authMigration);
@@ -31,47 +31,47 @@ test("family authorization through a real Worker and isolated local D1", { timeo
   let created;
   let otherCreated;
 
-  await t.test("creates an empty family, returns a code once and sets a working HTTP cookie", async () => {
+  await t.test("creates an empty group, returns a code once and sets a working HTTP cookie", async () => {
     const before = Date.now();
-    created = await a.send("/api/families", "POST", {});
+    created = await a.send("/api/groups", "POST", {});
     assert.equal(created.status, 201);
-    assert.match(created.body.code, /^VMESTE-(?:[0-9A-F]{4}-){7}[0-9A-F]{4}$/);
-    assert.equal(created.body.family.currency, "VND");
-    assert.equal(created.body.family.timeZone, "Asia/Ho_Chi_Minh");
-    assert.ok(Date.parse(created.body.family.createdAt) >= before);
+    assert.match(created.body.code, /^XPNS-(?:[0-9A-F]{4}-){7}[0-9A-F]{4}$/);
+    assert.equal(created.body.group.currency, "VND");
+    assert.equal(created.body.group.timeZone, "Asia/Ho_Chi_Minh");
+    assert.ok(Date.parse(created.body.group.createdAt) >= before);
     const expiresAt = Date.parse(created.body.session.expiresAt);
     assert.ok(expiresAt >= before + 30 * 86400_000 && expiresAt <= Date.now() + 30 * 86400_000);
     checkCookie(created.headers.get("Set-Cookie"), false);
     const current = await a.send("/api/session");
     assert.equal(current.status, 200);
-    assert.deepEqual(current.body, { family: created.body.family, session: created.body.session });
+    assert.deepEqual(current.body, { group: created.body.group, session: created.body.session });
     assert.deepEqual(await db.query("SELECT * FROM expenses;"), [[]]);
     secrets.push(created.body.code, a.cookie.split("=")[1]);
   });
 
-  await t.test("second client gets an independent session for the same family; another family stays separate", async () => {
+  await t.test("second client gets an independent session for the same group; another group stays separate", async () => {
     const login = await b.send("/api/session", "POST", { code: ` ${created.body.code.toLowerCase()} ` });
     assert.equal(login.status, 200);
-    assert.deepEqual(login.body.family, created.body.family);
+    assert.deepEqual(login.body.group, created.body.group);
     assert.equal("code" in login.body, false);
     assert.equal("token" in login.body, false);
     assert.notEqual(b.cookie, a.cookie);
-    assert.deepEqual((await b.send("/api/session")).body.family, created.body.family);
-    otherCreated = await other.send("/api/families", "POST", {});
+    assert.deepEqual((await b.send("/api/session")).body.group, created.body.group);
+    otherCreated = await other.send("/api/groups", "POST", {});
     assert.equal(otherCreated.status, 201);
-    assert.notEqual(otherCreated.body.family.id, created.body.family.id);
+    assert.notEqual(otherCreated.body.group.id, created.body.group.id);
     assert.notEqual(otherCreated.body.code, created.body.code);
     assert.notEqual(other.cookie, a.cookie);
     const secondOther = client(() => origin);
-    assert.deepEqual((await secondOther.send("/api/session", "POST", { code: otherCreated.body.code })).body.family,
-      otherCreated.body.family);
-    assert.deepEqual((await a.send("/api/session")).body.family, created.body.family);
+    assert.deepEqual((await secondOther.send("/api/session", "POST", { code: otherCreated.body.code })).body.group,
+      otherCreated.body.group);
+    assert.deepEqual((await a.send("/api/session")).body.group, created.body.group);
     secrets.push(b.cookie.split("=")[1], otherCreated.body.code, other.cookie.split("=")[1], secondOther.cookie.split("=")[1]);
   });
 
   await t.test("rejects wrong codes and missing, forged, malformed or ambiguous cookies", async () => {
     assert.deepEqual((await anonymous.send("/api/session", "POST", { code: wrongCode })).body, { error: "unauthorized" });
-    for (const Cookie of [null, "vmeste_session=bad", `vmeste_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
+    for (const Cookie of [null, "xpns_session=bad", `xpns_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
       const response = await anonymous.send("/api/session", "GET", undefined, { Cookie });
       assert.equal(response.status, 401);
       assert.deepEqual(response.body, { error: "unauthorized" });
@@ -80,8 +80,8 @@ test("family authorization through a real Worker and isolated local D1", { timeo
   });
 
   await t.test("rejects unsafe origins for every mutation before writing anything", async () => {
-    const before = await db.query("SELECT count(*) AS n FROM families; SELECT count(*) AS n FROM sessions; SELECT * FROM login_rate_limits;");
-    for (const [path, method, data] of [["/api/families", "POST", {}], ["/api/session", "POST", { code: created.body.code }], ["/api/session", "DELETE", undefined]]) {
+    const before = await db.query("SELECT count(*) AS n FROM groups; SELECT count(*) AS n FROM sessions; SELECT * FROM login_rate_limits;");
+    for (const [path, method, data] of [["/api/groups", "POST", {}], ["/api/session", "POST", { code: created.body.code }], ["/api/session", "DELETE", undefined]]) {
       for (const headers of [{ Origin: null }, { Origin: "null" }, { Origin: "https://attacker.example" },
         { Origin: `${origin}.evil.example` }, { "Sec-Fetch-Site": "cross-site" }, { "Sec-Fetch-Site": "same-site" }]) {
         const response = await a.send(path, method, data, headers);
@@ -91,18 +91,18 @@ test("family authorization through a real Worker and isolated local D1", { timeo
         assert.equal(response.headers.has("Access-Control-Allow-Origin"), false);
       }
     }
-    assert.deepEqual(await db.query("SELECT count(*) AS n FROM families; SELECT count(*) AS n FROM sessions; SELECT * FROM login_rate_limits;"), before);
+    assert.deepEqual(await db.query("SELECT count(*) AS n FROM groups; SELECT count(*) AS n FROM sessions; SELECT * FROM login_rate_limits;"), before);
     assert.equal((await a.send("/api/session")).status, 200);
   });
 
   await t.test("validates JSON, content type, size, field types and query parameters", async () => {
     for (const [data, status, headers] of [["{", 400], [null, 400], [[], 400], [{ extra: 1 }, 400],
       [{ padding: "x".repeat(1024) }, 413], [{}, 415, { "Content-Type": "text/plain" }]]) {
-      const result = await anonymous.send("/api/families", "POST", data, headers);
+      const result = await anonymous.send("/api/groups", "POST", data, headers);
       assert.equal(result.status, status);
       assert.deepEqual(Object.keys(result.body), ["error"]);
     }
-    for (const data of [{}, { code: 1 }, { code: "1234" }, { code: created.body.code, familyId: "injected" }]) {
+    for (const data of [{}, { code: 1 }, { code: "1234" }, { code: created.body.code, groupId: "injected" }]) {
       assert.equal((await anonymous.send("/api/session", "POST", data)).status, 400);
     }
     assert.equal((await anonymous.send("/api/session?code=not-accepted", "POST", { code: created.body.code })).status, 400);
@@ -120,7 +120,7 @@ test("family authorization through a real Worker and isolated local D1", { timeo
     assert.equal((await a.send("/api/session", "DELETE", undefined, { Cookie: oldCookie })).status, 200);
     assert.equal((await anonymous.send("/api/session", "DELETE")).status, 200);
     assert.equal((await b.send("/api/session")).status, 200);
-    assert.deepEqual((await other.send("/api/session")).body.family, otherCreated.body.family);
+    assert.deepEqual((await other.send("/api/session")).body.group, otherCreated.body.group);
     const [[session]] = await db.query(`SELECT revoked FROM sessions WHERE token_hash = '${digest("session", secrets[1])}';`);
     assert.equal(session.revoked, 1);
   });
@@ -133,11 +133,11 @@ test("family authorization through a real Worker and isolated local D1", { timeo
   });
 
   await t.test("D1 contains only domain-separated hashes, never raw codes or session tokens", async () => {
-    const tables = await db.query("SELECT * FROM family_access_codes; SELECT * FROM sessions; SELECT * FROM login_rate_limits; SELECT * FROM families; SELECT * FROM expenses;");
+    const tables = await db.query("SELECT * FROM group_access_codes; SELECT * FROM sessions; SELECT * FROM login_rate_limits; SELECT * FROM groups; SELECT * FROM expenses;");
     const [codes, sessions, limits] = tables;
     assert.equal(codes.length, 2);
     assert.equal(sessions.length, 4);
-    assert.equal(codes.find((row) => row.family_id === created.body.family.id).code_hash, digest("access-code", created.body.code));
+    assert.equal(codes.find((row) => row.group_id === created.body.group.id).code_hash, digest("access-code", created.body.code));
     for (const token of [secrets[1], secrets[2], secrets[4], secrets[5]]) {
       assert.ok(sessions.some((row) => row.token_hash === digest("session", token)));
     }
@@ -146,13 +146,13 @@ test("family authorization through a real Worker and isolated local D1", { timeo
     for (const row of limits) assert.match(row.key_hash, /^[0-9a-f]{64}$/);
   });
 
-  await t.test("creation rolls back family and code if either subsequent insert fails", async () => {
-    for (const table of ["family_access_codes", "sessions"]) {
-      const counts = "SELECT count(*) AS n FROM families; SELECT count(*) AS n FROM family_access_codes; SELECT count(*) AS n FROM sessions;";
+  await t.test("creation rolls back group and code if either subsequent insert fails", async () => {
+    for (const table of ["group_access_codes", "sessions"]) {
+      const counts = "SELECT count(*) AS n FROM groups; SELECT count(*) AS n FROM group_access_codes; SELECT count(*) AS n FROM sessions;";
       const before = await db.query(counts);
       await db.query(`CREATE TRIGGER reject_auth_insert BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'private internal test detail'); END;`);
       try {
-        const result = await anonymous.send("/api/families", "POST", {});
+        const result = await anonymous.send("/api/groups", "POST", {});
         assert.equal(result.status, 503);
         assert.deepEqual(result.body, { error: "unavailable" });
         assert.equal(result.headers.has("Set-Cookie"), false);
@@ -190,7 +190,7 @@ test("family authorization through a real Worker and isolated local D1", { timeo
     await db.query("DELETE FROM login_rate_limits;");
     origin = await db.start("https");
     const secureClient = client(() => origin);
-    const result = await secureClient.send("/api/families", "POST", {}, { "Sec-Fetch-Site": "same-origin" });
+    const result = await secureClient.send("/api/groups", "POST", {}, { "Sec-Fetch-Site": "same-origin" });
     assert.equal(result.status, 201);
     checkCookie(result.headers.get("Set-Cookie"), true);
     assert.equal((await secureClient.send("/api/session")).status, 200);

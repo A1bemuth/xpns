@@ -10,12 +10,12 @@ const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../", import.meta.url));
 const wrangler = join(root, "node_modules/wrangler/bin/wrangler.js");
 export const deletionMigration = "0004_expense_soft_delete.sql";
-export const firstMigration = "0001_families_and_expenses.sql";
+export const firstMigration = "0001_groups_and_expenses.sql";
 export const expensesMigration = "0003_expense_operations.sql";
-export const authMigration = "0002_family_auth.sql";
+export const authMigration = "0002_group_auth.sql";
 
 export async function localD1(t) {
-  const directory = await mkdtemp(join(tmpdir(), "vmeste-d1-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "xpns-d1-test-"));
   const state = join(directory, "state");
   const migrations = join(directory, "migrations");
   const configPath = join(directory, "wrangler.json");

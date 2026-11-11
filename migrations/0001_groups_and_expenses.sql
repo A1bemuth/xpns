@@ -1,4 +1,4 @@
-CREATE TABLE families (
+CREATE TABLE groups (
     id TEXT PRIMARY KEY NOT NULL,
     currency TEXT NOT NULL DEFAULT 'VND' CHECK (currency = 'VND'),
     time_zone TEXT NOT NULL DEFAULT 'Asia/Ho_Chi_Minh'
@@ -8,7 +8,7 @@ CREATE TABLE families (
 
 CREATE TABLE expenses (
     id TEXT PRIMARY KEY NOT NULL,
-    family_id TEXT NOT NULL REFERENCES families(id),
+    group_id TEXT NOT NULL REFERENCES groups(id),
     amount INTEGER NOT NULL CHECK (amount BETWEEN 1 AND 999999999999),
     description TEXT NOT NULL CHECK (length(description) <= 140),
     category TEXT NOT NULL CHECK (
@@ -25,5 +25,5 @@ CREATE TABLE expenses (
     updated_at TEXT NOT NULL
 ) STRICT;
 
-CREATE INDEX expenses_family_date_created_at
-    ON expenses (family_id, date, created_at);
+CREATE INDEX expenses_group_date_created_at
+    ON expenses (group_id, date, created_at);

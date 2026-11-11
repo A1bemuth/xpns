@@ -40,7 +40,7 @@ test("injected async adapter: loading retry, notifications and unsubscribe on ca
     .poll(() => page.evaluate(() => window.asyncBudget.stats().subscribers))
     .toBe(0);
   expect(
-    await page.evaluate(() => localStorage.getItem("vmeste.budget.v1")),
+    await page.evaluate(() => localStorage.getItem("xpns.budget.v1")),
   ).toBeNull();
 });
 
@@ -85,7 +85,7 @@ test("delayed failed save preserves fields, retry is single, stale read cannot r
     2,
   );
   expect(
-    await page.evaluate(() => localStorage.getItem("vmeste.budget.v1")),
+    await page.evaluate(() => localStorage.getItem("xpns.budget.v1")),
   ).toBeNull();
 });
 

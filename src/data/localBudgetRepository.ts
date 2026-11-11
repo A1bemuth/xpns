@@ -11,7 +11,7 @@ import {
   type BudgetRepository,
   type SaveResult,
 } from "../repository";
-export const STORAGE_KEY = "vmeste.budget.v1";
+export const STORAGE_KEY = "xpns.budget.v1";
 export function isSnapshot(value: unknown): value is Snapshot {
   if (!value || typeof value !== "object") return false;
   const s = value as Snapshot;

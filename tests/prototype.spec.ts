@@ -3,10 +3,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { catalogGroups } from "../src/catalog";
 import { previousThursday, today } from "../src/model";
 
-async function createFamily(page: Page) {
+async function createGroup(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Создать семейный бюджет" }).click();
-  await expect(page.getByText("VMESTE-2026", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
+  await expect(page.getByText("XPNS-2026", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Перейти в бюджет" }).click();
   await expect(page.getByRole("heading", { name: /^Расходы/ })).toBeVisible();
 }
@@ -21,22 +21,22 @@ async function amount(page: Page, keys = ["1", "000", "000"]) {
 }
 async function snapshot(page: Page) {
   return page.evaluate(() =>
-    JSON.parse(localStorage.getItem("vmeste.budget.v1")!),
+    JSON.parse(localStorage.getItem("xpns.budget.v1")!),
   );
 }
 
-test("family creation, four steps, return keeps fields, previous Thursday, highlight and persistence", async ({
+test("group creation, four steps, return keeps fields, previous Thursday, highlight and persistence", async ({
   page,
 }) => {
-  await createFamily(page);
+  await createGroup(page);
   const before = await snapshot(page);
   await amount(page);
-  await page.getByLabel("Описание", { exact: false }).fill("Семейный пикник");
+  await page.getByLabel("Описание", { exact: false }).fill("Групповой пикник");
   await page.getByRole("button", { name: "Назад", exact: true }).click();
   await expect(page.getByLabel("Сумма расхода")).toHaveText("1 000 000");
   await page.getByRole("button", { name: "Далее" }).click();
   await expect(page.getByLabel("Описание", { exact: false })).toHaveValue(
-    "Семейный пикник",
+    "Групповой пикник",
   );
   await page.getByRole("button", { name: "Далее" }).click();
   await page.getByRole("button", { name: "Развлечения", exact: true }).click();
@@ -49,13 +49,13 @@ test("family creation, four steps, return keeps fields, previous Thursday, highl
   await page
     .getByRole("button", { name: "Сохранить расход", exact: true })
     .click();
-  await expect(page.locator(".highlighted")).toContainText("Семейный пикник");
+  await expect(page.locator(".highlighted")).toContainText("Групповой пикник");
   const after = await snapshot(page);
   expect(after.expenses).toHaveLength(before.expenses.length + 1);
   expect(after.expenses.at(-1)).toMatchObject({
     amount: 1000000,
     category: "fun",
-    description: "Семейный пикник",
+    description: "Групповой пикник",
     date: previousThursday(today()),
   });
   await page.reload();
@@ -66,7 +66,7 @@ test("family creation, four steps, return keeps fields, previous Thursday, highl
 test("optional fields, edit category and date, delete, history and summary agree", async ({
   page,
 }) => {
-  await createFamily(page);
+  await createGroup(page);
   const initial = (await snapshot(page)).expenses.length;
   await amount(page, ["5", "000"]);
   await page.getByRole("button", { name: "Пропустить", exact: true }).click();
@@ -83,7 +83,7 @@ test("optional fields, edit category and date, delete, history and summary agree
     .getByRole("button", { name: "Редактировать", exact: true })
     .click();
   await page.getByLabel("Сумма, ₫", { exact: true }).fill("2 500 000");
-  await page.getByLabel("Описание", { exact: false }).fill("Ужин с семьёй");
+  await page.getByLabel("Описание", { exact: false }).fill("Ужин с группой");
   await page.getByRole("button", { name: "Категория Прочее" }).click();
   await page.getByRole("button", { name: "Кафе", exact: true }).click();
   await page.getByRole("button", { name: /^Дата / }).click();
@@ -103,7 +103,7 @@ test("optional fields, edit category and date, delete, history and summary agree
   ).toBe(historyTotal);
   await page.locator(".summary-row").filter({ hasText: "Кафе" }).click();
   await expect(page.locator(".filter-chip")).toContainText("Кафе");
-  await page.getByRole("button", { name: /Ужин с семьёй/ }).click();
+  await page.getByRole("button", { name: /Ужин с группой/ }).click();
   await page
     .getByRole("button", { name: "Удалить расход", exact: true })
     .click();
@@ -120,24 +120,24 @@ test("login failure, code normalization, change code, session demo and logout", 
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Войти по коду" }).click();
-  await page.getByLabel("Код семьи", { exact: true }).fill("wrong-code");
+  await page.getByLabel("Код группы", { exact: true }).fill("wrong-code");
   await page.getByRole("button", { name: "Войти в бюджет" }).click();
   await expect(
     page.getByRole("button", { name: "Проверяем код…" }),
   ).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("Этот код не подошёл");
-  await page.getByLabel("Код семьи", { exact: true }).fill(" vmeste-2026 ");
+  await page.getByLabel("Код группы", { exact: true }).fill(" xpns-2026 ");
   await page.getByRole("button", { name: "Войти в бюджет" }).click();
-  await page.getByRole("button", { name: "Открыть меню семьи" }).click();
+  await page.getByRole("button", { name: "Открыть меню группы" }).click();
   await page
-    .getByRole("button", { name: "Сменить код семьи", exact: false })
+    .getByRole("button", { name: "Сменить код группы", exact: false })
     .click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Сменить код", exact: true })
     .click();
   const code = (await snapshot(page)).code;
-  expect(code).not.toBe("VMESTE-2026");
+  expect(code).not.toBe("XPNS-2026");
   await page.getByRole("button", { name: "Завершить другие сессии" }).click();
   await page
     .getByRole("button", { name: "Завершить сессии", exact: true })
@@ -152,7 +152,7 @@ test("login failure, code normalization, change code, session demo and logout", 
     .click();
   expect((await snapshot(page)).session).toBe(false);
   await page.getByRole("button", { name: "Войти по коду" }).click();
-  await page.getByLabel("Код семьи", { exact: true }).fill(code);
+  await page.getByLabel("Код группы", { exact: true }).fill(code);
   await page.getByRole("button", { name: "Войти в бюджет" }).click();
   await expect(page.getByRole("heading", { name: /^Расходы/ })).toBeVisible();
 });
@@ -160,7 +160,7 @@ test("login failure, code normalization, change code, session demo and logout", 
 test("filters, custom range validation, reset and empty state", async ({
   page,
 }) => {
-  await createFamily(page);
+  await createGroup(page);
   await page.locator(".period-button").click();
   await page
     .getByRole("button", { name: "Предыдущий месяц", exact: true })
@@ -185,7 +185,7 @@ test("filters, custom range validation, reset and empty state", async ({
 test("failed save retains fields, repeat creates exactly one record", async ({
   page,
 }) => {
-  await createFamily(page);
+  await createGroup(page);
   const before = (await snapshot(page)).expenses.length;
   await amount(page);
   await page
@@ -197,7 +197,7 @@ test("failed save retains fields, repeat creates exactly one record", async ({
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
       Storage.prototype.setItem = original;
-      if (key === "vmeste.budget.v1")
+      if (key === "xpns.budget.v1")
         throw new DOMException("Quota exceeded", "QuotaExceededError");
       original.call(this, key, value);
     };
@@ -221,7 +221,7 @@ test("real cross-tab edit conflict preserves draft and offers reload", async ({
   page,
   context,
 }) => {
-  await createFamily(page);
+  await createGroup(page);
   await page.locator(".expense-row").first().click();
   await page
     .getByRole("button", { name: "Редактировать", exact: true })
@@ -249,7 +249,7 @@ test("real cross-tab edit conflict preserves draft and offers reload", async ({
 });
 
 test("close confirmation and modal focus containment", async ({ page }) => {
-  await createFamily(page);
+  await createGroup(page);
   await amount(page);
   await page.getByRole("button", { name: "Закрыть добавление" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -294,7 +294,7 @@ for (const width of [360, 390, 430]) {
     }
     expect(errors).toEqual([]);
     expect(
-      await page.evaluate(() => localStorage.getItem("vmeste.budget.v1")),
+      await page.evaluate(() => localStorage.getItem("xpns.budget.v1")),
     ).toBeNull();
   });
 }
@@ -360,7 +360,7 @@ test("maximum amount fits at 360px in input, history, detail and summary", async
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 780 });
-  await createFamily(page);
+  await createGroup(page);
   await amount(
     page,
     Array.from({ length: 12 }, () => "9"),

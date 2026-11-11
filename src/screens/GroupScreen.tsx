@@ -18,7 +18,7 @@ type Props = {
   endSessions: () => void;
   logout: () => void;
 };
-export function FamilyScreen({
+export function GroupScreen({
   code,
   navigate,
   copyCode,
@@ -27,23 +27,23 @@ export function FamilyScreen({
   logout,
 }: Props) {
   return (
-    <div className="screen family-screen">
+    <div className="screen group-screen">
       <PageHeader back={() => navigate("/history")} />
-      <div className="family-intro">
+      <div className="group-intro">
         <span className="large-icon">
           <UsersRound size={40} strokeWidth={1.4} />
         </span>
         <h1>
-          Наша семья<span className="accent-dot">.</span>
+          Наша группа<span className="accent-dot">.</span>
         </h1>
         <p className="intro">Общий бюджет. Общие маленькие радости.</p>
       </div>
-      <div className="code-card family-code-card">
+      <div className="code-card group-code-card">
         <div>
           <span className="eyebrow">КОД СЕМЬИ</span>
-          <strong className="family-code">{code ?? "Код недоступен"}</strong>
+          <strong className="group-code">{code ?? "Код недоступен"}</strong>
         </div>
-        {code !== null && <IconButton label="Скопировать код семьи" onClick={copyCode}>
+        {code !== null && <IconButton label="Скопировать код группы" onClick={copyCode}>
           <Copy size={21} />
         </IconButton>}
       </div>
@@ -69,7 +69,7 @@ export function FamilyScreen({
       <div className="menu-list">
         <MenuRow
           icon={<KeyRound size={21} />}
-          title="Сменить код семьи"
+          title="Сменить код группы"
           onClick={changeCode}
         />
         <MenuRow
@@ -83,7 +83,7 @@ export function FamilyScreen({
           onClick={logout}
         />
       </div>
-      <p className="family-footer">
+      <p className="group-footer">
         вместе.<span>Чуть больше ясности каждый день.</span>
       </p>
       <a className="catalog-link" href="#/catalog">

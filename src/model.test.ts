@@ -36,7 +36,7 @@ describe("money and input", () => {
     expect(isValidDate("2028-02-29")).toBe(true);
   });
 });
-describe("family dates and periods", () => {
+describe("group dates and periods", () => {
   it("uses Ho Chi Minh calendar dates near UTC midnight", () => {
     expect(today(new Date("2026-11-11T17:00:00Z"))).toBe("2026-11-12");
     expect(today(new Date("2026-11-11T16:59:59Z"))).toBe("2026-11-11");

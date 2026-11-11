@@ -3,14 +3,14 @@ export const catalogGroups = [
     title: "Начало",
     items: [
       ["welcome", "Приветствие"],
-      ["created", "Семья создана"],
+      ["created", "Группа создана"],
       ["login", "Вход по коду"],
       ["login-checking", "Проверка кода"],
       ["login-error", "Неверный код"],
     ],
   },
   {
-    title: "Семейный бюджет",
+    title: "Групповой бюджет",
     items: [
       ["history", "История расходов"],
       ["summary", "Итоги по категориям"],
@@ -39,7 +39,7 @@ export const catalogGroups = [
       ["edit", "Редактирование"],
       ["conflict", "Конфликт редактирования"],
       ["delete", "Подтверждение удаления"],
-      ["family", "Меню семьи"],
+      ["group", "Меню группы"],
       ["change-code", "Смена кода"],
       ["sessions", "Завершение сессий"],
       ["logout", "Выход из бюджета"],
@@ -69,8 +69,8 @@ export const previewRoutes: Record<string, string> = {
   edit: "/edit/demo-1",
   conflict: "/edit/demo-1",
   delete: "/expense/demo-1",
-  family: "/family",
-  "change-code": "/family",
-  sessions: "/family",
-  logout: "/family",
+  group: "/group",
+  "change-code": "/group",
+  sessions: "/group",
+  logout: "/group",
 };

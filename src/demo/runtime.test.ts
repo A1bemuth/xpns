@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("opens the existing snapshot without reseeding or changing the persisted schema", async () => {
   const snapshot = seedSnapshot("2025-01-15");
   snapshot.session = true;
-  snapshot.code = "VMESTE-OLD";
+  snapshot.code = "XPNS-OLD";
   const setItem = vi.fn();
   const getItem = vi.fn((key: string) =>
     key === STORAGE_KEY ? JSON.stringify(snapshot) : null,
