@@ -11,7 +11,9 @@
     "test:e2e": "playwright test",
     "cf-typegen": "wrangler types",
     "postinstall": "npm run cf-typegen",
-    "test:api": "playwright test tests/api.spec.ts"
+    "test:api": "playwright test tests/api.spec.ts",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
+    "test:db": "node --test tests/db-migrations.test.mjs"
   },
   "dependencies": {
     "@fontsource/manrope": "^5.2.8",
