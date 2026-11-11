@@ -53,6 +53,8 @@ const repository: BudgetRepository = {
   },
 };
 const runtime: BudgetRuntime = {
+  mode: "demo",
+  capabilities: { rotateCode: true, endOtherSessions: true },
   repository,
   snapshot,
   access: {

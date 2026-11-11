@@ -40,7 +40,7 @@ export function BudgetSheets({
   access: ReturnType<typeof useFamilyAccess>;
   deletion: ReturnType<typeof useDeleteExpense>;
   selected?: Expense;
-  code: string;
+  code: string | null;
 }) {
   if (!modal) return null;
   const finish = (action: () => void) => {

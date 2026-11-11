@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { BottomActions, Button, ErrorNotice, PageHeader } from "../components";
 
 type Props = {
-  code: string;
+  code: string | null;
   error: string;
   navigate: (path: string) => void;
   login: () => void;
@@ -60,7 +60,7 @@ export function LoginScreen({
           }}
           maxLength={40}
           aria-invalid={!!loginError}
-          aria-describedby={loginError ? "login-error" : "code-help"}
+          aria-describedby={loginError ? "login-error" : code !== null ? "code-help" : undefined}
         />
         {loginError && (
           <ErrorNotice>
@@ -68,7 +68,7 @@ export function LoginScreen({
           </ErrorNotice>
         )}
         {error && <ErrorNotice>{error}</ErrorNotice>}
-        <p className="caption" id="code-help">
+        {code !== null && <p className="caption" id="code-help">
           Демо-доступ только к этому браузеру.
           <br />
           Код для знакомства:{" "}
@@ -81,7 +81,7 @@ export function LoginScreen({
           >
             {code}
           </button>
-        </p>
+        </p>}
         <BottomActions>
           <Button type="submit" disabled={!loginCode.trim()} busy={checking}>
             {checking ? "Проверяем код…" : "Войти в бюджет"}

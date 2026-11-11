@@ -57,7 +57,7 @@ export function createPreview(preview: string) {
     loginCode: preview.startsWith("login-")
       ? preview === "login-error"
         ? "НЕВЕРНЫЙ-КОД"
-        : snapshot.code
+        : snapshot.code ?? ""
       : "",
     loginError:
       preview === "login-error"

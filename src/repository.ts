@@ -18,7 +18,7 @@ export interface BudgetRepository {
   subscribe(onChange: () => void): () => void;
 }
 
-/** Access is separate from expense persistence. The current implementation is demo-only. */
+/** Access is separate from expense persistence. Runtime capabilities describe supported actions. */
 export interface FamilyAccess {
   enter(code?: string): Promise<Snapshot>;
   leave(): Promise<Snapshot>;

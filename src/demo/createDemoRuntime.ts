@@ -5,7 +5,13 @@ import { DemoFamilyAccess } from "./demoFamilyAccess";
 
 export function memoryRuntime(snapshot = seedSnapshot()): BudgetRuntime {
   const repository = new LocalBudgetRepository(undefined, snapshot);
-  return { repository, access: new DemoFamilyAccess(repository), snapshot };
+  return {
+    mode: "demo",
+    capabilities: { rotateCode: true, endOtherSessions: true },
+    repository,
+    access: new DemoFamilyAccess(repository),
+    snapshot,
+  };
 }
 
 /** Only this composition root chooses browser persistence and its fallback. */
@@ -17,6 +23,8 @@ export async function createDemoRuntime(): Promise<BudgetRuntime> {
       window,
     );
     return {
+      mode: "demo",
+      capabilities: { rotateCode: true, endOtherSessions: true },
       repository,
       access: new DemoFamilyAccess(repository),
       snapshot: await repository.read(),

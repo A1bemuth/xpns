@@ -1,7 +1,7 @@
 import { Button } from "../../components";
 
 type Props = {
-  code: string;
+  code: string | null;
   confirm: () => void;
   close: () => void;
   busy: boolean;

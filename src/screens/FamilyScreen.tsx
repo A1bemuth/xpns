@@ -11,7 +11,7 @@ import { IconButton, MenuRow, PageHeader } from "../components";
 import { TIME_ZONE } from "../model";
 
 type Props = {
-  code: string;
+  code: string | null;
   navigate: (path: string) => void;
   copyCode: () => void;
   changeCode: () => void;
@@ -41,11 +41,11 @@ export function FamilyScreen({
       <div className="code-card family-code-card">
         <div>
           <span className="eyebrow">КОД СЕМЬИ</span>
-          <strong className="family-code">{code}</strong>
+          <strong className="family-code">{code ?? "Код недоступен"}</strong>
         </div>
-        <IconButton label="Скопировать код семьи" onClick={copyCode}>
+        {code !== null && <IconButton label="Скопировать код семьи" onClick={copyCode}>
           <Copy size={21} />
-        </IconButton>
+        </IconButton>}
       </div>
       <p className="caption">
         Демонстрационный доступ.

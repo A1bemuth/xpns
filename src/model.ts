@@ -32,7 +32,8 @@ export type Filters = {
 export type Snapshot = {
   schema: 1;
   expenses: Expense[];
-  code: string;
+  /** null when the server cannot reveal the code; never persist server credentials. */
+  code: string | null;
   session: boolean;
 };
 export const categoryName = (id: CategoryId) =>

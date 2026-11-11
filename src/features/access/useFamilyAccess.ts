@@ -6,7 +6,7 @@ import { InvalidCodeError, type FamilyAccess } from "../../repository";
 
 type Options = {
   access: FamilyAccess;
-  code: string;
+  code: string | null;
   accept: (snapshot: Snapshot) => void;
   navigate: Navigate;
   closeModal: () => void;
@@ -90,6 +90,10 @@ export function useFamilyAccess({
         "Демонстрация: другие сессии завершены.",
       ),
     copyCode: async () => {
+      if (code === null) {
+        notify("Код семьи недоступен. Используйте сохранённую копию.");
+        return;
+      }
       try {
         await navigator.clipboard.writeText(code);
         notify("Код скопирован");

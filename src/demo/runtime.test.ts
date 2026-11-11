@@ -17,6 +17,8 @@ it("opens the existing snapshot without reseeding or changing the persisted sche
   vi.stubGlobal("window", { localStorage: { getItem, setItem } });
   const runtime = await createDemoRuntime();
   expect(runtime.snapshot).toEqual(snapshot);
+  expect(runtime.mode).toBe("demo");
+  expect(runtime.capabilities).toEqual({ rotateCode: true, endOtherSessions: true });
   expect(runtime.issue).toBeUndefined();
   expect(setItem).not.toHaveBeenCalled();
   const updated = await runtime.access.leave();

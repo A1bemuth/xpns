@@ -2,7 +2,7 @@ import { ArrowRight, Copy, UsersRound } from "lucide-react";
 import { BottomActions, Button, ErrorNotice, PageHeader } from "../components";
 
 type Props = {
-  code: string;
+  code: string | null;
   error: string;
   navigate: (path: string) => void;
   copyCode: () => void;
@@ -36,8 +36,8 @@ export function CreatedScreen({
         </p>
         <div className="code-card">
           <span className="eyebrow">КОД СЕМЬИ</span>
-          <strong className="family-code">{code}</strong>
-          <Button secondary onClick={copyCode}>
+          <strong className="family-code">{code ?? "Код недоступен"}</strong>
+          <Button secondary onClick={copyCode} disabled={code === null}>
             <Copy size={18} /> Скопировать код
           </Button>
         </div>
