@@ -15,7 +15,10 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
     "test:db": "node --test tests/db-migrations.test.mjs",
     "test:expenses": "node --test tests/expenses.test.mjs",
-    "test:auth": "node --test tests/auth.test.mjs"
+    "test:auth": "node --test tests/auth.test.mjs",
+    "build:cloud": "npm run cf-typegen && tsc -b tsconfig.json tsconfig.worker.json && vite build --mode cloud",
+    "deploy:dry-run": "wrangler deploy --dry-run --config dist/worker/wrangler.json",
+    "test:smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@fontsource/manrope": "^5.2.8",
