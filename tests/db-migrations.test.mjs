@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { categories, MAX_AMOUNT, TIME_ZONE } from "../src/model.ts";
-import { localD1, firstMigration, authMigration } from "./local-d1.mjs";
+import { localD1, firstMigration, authMigration, expensesMigration } from "./local-d1.mjs";
 
 const timestamp = "2026-11-11T17:00:00.000Z";
 const family = {
@@ -52,11 +52,17 @@ test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) =>
     assert.deepEqual(await query("SELECT * FROM family_access_codes; SELECT * FROM sessions;"), [[], []]);
   });
 
+  await t.test("expense operations migration preserves existing rows", async () => {
+    await stage(expensesMigration);
+    await migrate();
+    assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses; SELECT * FROM expense_operations;"), [[family], [expense], []]);
+  });
+
   await t.test("reapplying migrations preserves rows and records each migration only once", async () => {
     await migrate();
     assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses;"), [[family], [expense]]);
     assert.deepEqual(await query("SELECT name FROM d1_migrations ORDER BY id;"),
-      [[{ name: firstMigration }, { name: authMigration }]]);
+      [[{ name: firstMigration }, { name: authMigration }, { name: expensesMigration }]]);
   });
 
   await t.test("requires every field and indexes family history in date/creation order", async () => {

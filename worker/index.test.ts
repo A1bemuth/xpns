@@ -26,6 +26,9 @@ describe("auth infrastructure failures", () => {
     ["POST", "/api/families", {}],
     ["POST", "/api/session", { code: "VMESTE-0000-0000-0000-0000-0000-0000-0000-0000" }],
     ["GET", "/api/session", undefined],
+    ["GET", "/api/expenses", undefined],
+    ["POST", "/api/expenses", {}],
+    ["PUT", "/api/expenses/test-id", {}],
     ["DELETE", "/api/session", undefined],
   ] as const)("returns a generic JSON error for %s %s", async (method, path, body) => {
     const env = { DB: { prepare: vi.fn(() => { throw new Error("private D1 details"); }) } } as unknown as Env;

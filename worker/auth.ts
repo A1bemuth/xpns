@@ -1,21 +1,10 @@
+import { ApiError, checkCsrf, json, readObject } from "./http";
+
 const COOKIE_NAME = "vmeste_session";
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_ATTEMPTS = 10;
-const MAX_BODY_BYTES = 1024;
 const FAMILY_FIELDS = "id, currency, time_zone AS timeZone, created_at AS createdAt";
-
-class ApiError extends Error {
-  constructor(readonly status: number, message: string, readonly headers?: HeadersInit) {
-    super(message);
-  }
-}
-
-function json(data: unknown, status = 200, headers?: HeadersInit) {
-  const responseHeaders = new Headers(headers);
-  responseHeaders.set("Cache-Control", "no-store");
-  return Response.json(data, { status, headers: responseHeaders });
-}
 
 function hex(bytes: Uint8Array) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -43,53 +32,6 @@ function sessionToken(request: Request) {
   if (values.length !== 1) return null;
   const token = values[0].slice(COOKIE_NAME.length + 1);
   return /^[0-9a-f]{64}$/.test(token) ? token : null;
-}
-
-function checkCsrf(request: Request) {
-  // Require a browser-generated Origin even for login/creation (login CSRF).
-  // No CORS allow headers are emitted; same-site sibling origins are not trusted.
-  const site = request.headers.get("Sec-Fetch-Site");
-  if (request.headers.get("Origin") !== new URL(request.url).origin
-    || (site !== null && site !== "same-origin")) {
-    throw new ApiError(403, "forbidden");
-  }
-}
-
-async function readObject(request: Request): Promise<Record<string, unknown>> {
-  if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
-    throw new ApiError(415, "unsupported_media_type");
-  }
-  const reader = request.body?.getReader();
-  if (!reader) throw new ApiError(400, "invalid_request");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_BODY_BYTES) {
-        await reader.cancel();
-        throw new ApiError(413, "payload_too_large");
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try {
-    const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes));
-    if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error();
-    return value as Record<string, unknown>;
-  } catch {
-    throw new ApiError(400, "invalid_request");
-  }
 }
 
 async function limitLogin(request: Request, db: D1Database) {
@@ -162,7 +104,7 @@ async function login(request: Request, db: D1Database) {
     200, { "Set-Cookie": cookie(request, session.token, session.expiresAt) });
 }
 
-async function currentSession(request: Request, db: D1Database) {
+export async function requireSession(request: Request, db: D1Database) {
   const token = sessionToken(request);
   if (!token) throw new ApiError(401, "unauthorized");
   const row = await db.prepare(`SELECT f.id, f.currency, f.time_zone AS timeZone,
@@ -172,7 +114,11 @@ async function currentSession(request: Request, db: D1Database) {
     .bind(await hash("session", token), Date.now())
     .first<{ id: string; currency: string; timeZone: string; createdAt: string; expiresAt: number }>();
   if (!row) throw new ApiError(401, "unauthorized");
-  const { expiresAt, ...family } = row;
+  return row;
+}
+
+async function currentSession(request: Request, db: D1Database) {
+  const { expiresAt, ...family } = await requireSession(request, db);
   return json({ family, session: { expiresAt: new Date(expiresAt).toISOString() } });
 }
 

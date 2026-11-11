@@ -1,0 +1,247 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { client } from "./http-client.mjs";
+import { localD1, firstMigration, authMigration, expensesMigration } from "./local-d1.mjs";
+
+const input = { amount: 185000, description: "Фрукты", category: "groceries", date: "2028-02-29", operationId: "purchase-1" };
+const counts = "SELECT count(*) AS n FROM expenses; SELECT count(*) AS n FROM expense_operations;";
+
+test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, async (t) => {
+  const db = await localD1(t);
+  for (const migration of [firstMigration, authMigration, expensesMigration]) await db.stage(migration);
+  await db.migrate();
+  let origin = await db.start();
+  const a = client(() => origin), b = client(() => origin), other = client(() => origin);
+  const family = await a.send("/api/families", "POST", {});
+  assert.equal((await b.send("/api/session", "POST", { code: family.body.code })).status, 200);
+  await other.send("/api/families", "POST", {});
+  const post = (who, data = input, headers) => who.send("/api/expenses", "POST", data, headers);
+  let created;
+
+  await t.test("creates server fields, shares between sessions and isolates families", async () => {
+    assert.deepEqual((await b.send("/api/expenses")).body, { expenses: [] });
+    const before = Date.now();
+    created = await post(a);
+    assert.equal(created.status, 201);
+    const { operationId, ...fields } = input;
+    const expense = created.body.expense;
+    assert.deepEqual(expense, { ...fields, id: expense.id, version: 1, createdAt: expense.createdAt });
+    assert.match(expense.id, /^[0-9a-f-]{36}$/);
+    assert.ok(Date.parse(expense.createdAt) >= before && Date.parse(expense.createdAt) <= Date.now());
+    assert.deepEqual((await b.send("/api/expenses")).body, { expenses: [expense] });
+    assert.deepEqual((await other.send("/api/expenses")).body, { expenses: [] });
+    const [[row]] = await db.query("SELECT * FROM expenses;");
+    assert.equal(row.family_id, family.body.family.id);
+    assert.equal(row.updated_at, expense.createdAt);
+    const independent = await post(other, { ...input, amount: 1 });
+    assert.equal(independent.status, 201);
+    assert.notEqual(independent.body.expense.id, expense.id);
+    assert.deepEqual((await a.send("/api/expenses")).body, { expenses: [expense] });
+  });
+
+  await t.test("replays exact success across sessions/restart and rejects each changed field", async () => {
+    const reordered = Object.fromEntries(Object.entries(input).reverse());
+    assert.deepEqual((await post(b, reordered)).body, created.body);
+    origin = await db.start();
+    const replay = await post(b);
+    assert.equal(replay.status, 201);
+    assert.deepEqual(replay.body, created.body);
+    for (const change of [{ amount: 2 }, { description: " Фрукты" }, { category: "other" }, { date: "2026-01-01" }]) {
+      const conflict = await post(b, { ...input, ...change });
+      assert.equal(conflict.status, 409);
+      assert.deepEqual(conflict.body, { error: "operation_conflict" });
+    }
+    assert.deepEqual(await db.query(counts), [[{ n: 2 }], [{ n: 2 }]]);
+  });
+
+  await t.test("parallel identical and conflicting operations create exactly one expense", async () => {
+    const before = (await a.send("/api/expenses")).body.expenses.length;
+    const replies = await Promise.all(Array.from({ length: 12 }, (_, i) => post(i % 2 ? a : b, { ...input, operationId: "parallel" })));
+    for (const reply of replies) {
+      assert.equal(reply.status, 201);
+      assert.deepEqual(reply.body, replies[0].body);
+    }
+    const race = await Promise.all(Array.from({ length: 12 }, (_, i) => post(i % 2 ? a : b, { ...input, operationId: "race", amount: i % 2 + 1 })));
+    assert.equal(race.filter((r) => r.status === 201).length, 6);
+    assert.equal(race.filter((r) => r.status === 409).length, 6);
+    const successes = race.filter((r) => r.status === 201);
+    for (const reply of successes) assert.deepEqual(reply.body, successes[0].body);
+    assert.equal((await a.send("/api/expenses")).body.expenses.length, before + 2);
+  });
+
+  await t.test("rejects unauthorized requests and CSRF without writes", async () => {
+    const before = await db.query(counts);
+    for (const Cookie of [null, "vmeste_session=bad", `vmeste_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
+      for (const method of ["GET", "POST"]) {
+        const reply = await a.send("/api/expenses", method, method === "POST" ? input : undefined, { Cookie });
+        assert.equal(reply.status, 401);
+        assert.deepEqual(reply.body, { error: "unauthorized" });
+      }
+    }
+    for (const headers of [{ Origin: null }, { Origin: "null" }, { Origin: "https://evil.example" }, { "Sec-Fetch-Site": "cross-site" }, { "Sec-Fetch-Site": "same-site" }]) {
+      const reply = await post(a, input, headers);
+      assert.equal(reply.status, 403);
+      assert.deepEqual(reply.body, { error: "forbidden" });
+      assert.equal(reply.headers.has("Access-Control-Allow-Origin"), false);
+    }
+    assert.deepEqual(await db.query(counts), before);
+  });
+
+  await t.test("strictly validates JSON and all fields without recording failed operations", async () => {
+    const before = await db.query(counts);
+    const invalid = ["{", null, [], {}, ...Object.keys(input).map((key) => { const copy = { ...input }; delete copy[key]; return copy; }),
+      ...[0, -1, 1.1, 1e12, "1", null].map((amount) => ({ ...input, amount })),
+      ...[null, 1, "я".repeat(141), "😀".repeat(71)].map((description) => ({ ...input, description })),
+      ...[null, "travel", 1].map((category) => ({ ...input, category })),
+      ...[null, 1, "2026-02-29", "1900-02-29", "2100-02-29", "2026-04-31", "2026-13-01", "2026-1-01", "1899-12-31", "2101-01-01", "2026-01-01T00:00:00Z"].map((date) => ({ ...input, date })),
+      ...[null, 1, "", " ", "x".repeat(129), "a/b"].map((operationId) => ({ ...input, operationId })),
+      ...["extra", "family_id", "familyId", "id", "version", "createdAt", "updated_at"].map((key) => ({ ...input, [key]: "injected" }))];
+    for (const data of invalid) {
+      const reply = await post(a, data);
+      assert.equal(reply.status, 400, JSON.stringify(data));
+      assert.deepEqual(reply.body, { error: "invalid_request" });
+    }
+    assert.equal((await post(a, input, { "Content-Type": "text/plain" })).status, 415);
+    assert.equal((await post(a, input, { "Content-Type": null })).status, 415);
+    assert.equal((await post(a, { ...input, description: "x".repeat(1024) })).status, 413);
+    for (const method of ["GET", "POST"]) assert.equal((await a.send("/api/expenses?familyId=x", method, method === "POST" ? input : undefined)).status, 400);
+    assert.deepEqual(await db.query(counts), before);
+  });
+
+  await t.test("accepts bounds/categories and sorts by date DESC, creation DESC, id ASC", async () => {
+    for (const [i, category] of ["groceries", "cafe", "transport", "rent", "fun", "other"].entries()) {
+      const reply = await post(b, { ...input, operationId: `bounds-${i}`, category, amount: i % 2 ? 999999999999 : 1,
+        description: i % 2 ? "я".repeat(140) : "", date: i % 2 ? "1900-01-01" : "2100-12-31" });
+      assert.equal(reply.status, 201);
+    }
+    // Force ties to exercise the final sort key independently of clock resolution.
+    await db.query("UPDATE expenses SET created_at = '2026-01-01T00:00:00.000Z' WHERE date = '2100-12-31';");
+    const rows = (await a.send("/api/expenses")).body.expenses;
+    const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+    assert.deepEqual(rows, [...rows].sort((a, b) => compare(b.date, a.date) || compare(b.createdAt, a.createdAt) || compare(a.id, b.id)));
+  });
+
+  await t.test("failure of either insert rolls back both rows and permits retry", async () => {
+    for (const table of ["expenses", "expense_operations"]) {
+      const before = await db.query(counts);
+      const data = { ...input, operationId: `rollback-${table}` };
+      await db.query(`CREATE TRIGGER reject_insert BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'private detail'); END;`);
+      try {
+        const reply = await post(a, data);
+        assert.equal(reply.status, 503);
+        assert.deepEqual(reply.body, { error: "unavailable" });
+        assert.deepEqual(await db.query(counts), before);
+      } finally { await db.query("DROP TRIGGER reject_insert;"); }
+      assert.equal((await post(a, data)).status, 201);
+    }
+  });
+
+  const editPath = () => `/api/expenses/${created.body.expense.id}`;
+  const editInput = { amount: 42, description: "Изменено", category: "other", date: "2026-11-11", version: 1 };
+  const snapshot = () => db.query("SELECT * FROM expenses ORDER BY id; SELECT * FROM expense_operations ORDER BY family_id, operation_id;");
+
+  await t.test("edits all fields, preserves creation time and creation replay, rejects stale retries", async () => {
+    const before = Date.now();
+    const reply = await a.send(editPath(), "PUT", editInput);
+    assert.equal(reply.status, 200);
+    const expense = { ...created.body.expense, ...editInput, version: 2 };
+    assert.deepEqual(reply.body, { expense });
+    assert.deepEqual((await b.send("/api/expenses")).body.expenses.find((row) => row.id === expense.id), expense);
+    const [[row]] = await db.query(`SELECT * FROM expenses WHERE id = '${expense.id}';`);
+    assert.equal(row.created_at, expense.createdAt);
+    assert.ok(Date.parse(row.updated_at) >= before && Date.parse(row.updated_at) <= Date.now());
+    assert.notEqual(row.updated_at, row.created_at);
+    const saved = await snapshot();
+    for (const data of [editInput, { ...editInput, amount: 99 }]) {
+      const conflict = await b.send(editPath(), "PUT", data);
+      assert.equal(conflict.status, 409);
+      assert.deepEqual(conflict.body, { error: "version_conflict", expense });
+    }
+    const replay = await post(b);
+    assert.equal(replay.status, 201);
+    assert.deepEqual(replay.body, created.body);
+    assert.equal((await post(b, { ...input, amount: 42 })).status, 409);
+    assert.deepEqual(await snapshot(), saved);
+  });
+
+  await t.test("exactly one concurrent edit of the same version wins", async () => {
+    const changes = [{ ...editInput, amount: 51, version: 2 }, { ...editInput, description: "Вторая сессия", version: 2 }];
+    const replies = await Promise.all([a, b].map((who, i) => who.send(editPath(), "PUT", changes[i])));
+    assert.deepEqual(replies.map((reply) => reply.status).sort(), [200, 409]);
+    const winner = replies.findIndex((reply) => reply.status === 200);
+    const expense = { ...created.body.expense, ...changes[winner], version: 3 };
+    assert.deepEqual(replies[winner].body, { expense });
+    assert.deepEqual(replies[1 - winner].body, { error: "version_conflict", expense });
+    assert.deepEqual((await b.send("/api/expenses")).body.expenses.find((row) => row.id === expense.id), expense);
+  });
+
+  await t.test("invalid edits, unauthorized sessions, CSRF and foreign IDs leave all data unchanged", async () => {
+    const saved = await snapshot();
+    const valid = { ...editInput, version: 3 };
+    const invalid = ["{", null, [], {}, ...Object.keys(valid).map((key) => { const copy = { ...valid }; delete copy[key]; return copy; }),
+      ...[0, -1, 1.5, "3", null, Number.MAX_SAFE_INTEGER + 1].map((version) => ({ ...valid, version })),
+      ...[0, -1, 1.1, 1e12, "1", null].map((amount) => ({ ...valid, amount })),
+      ...[null, 1, "я".repeat(141), "😀".repeat(71)].map((description) => ({ ...valid, description })),
+      ...[null, "travel", 1].map((category) => ({ ...valid, category })),
+      ...[null, 1, "2026-02-29", "1900-02-29", "2100-02-29", "2026-04-31", "2026-13-01", "2026-1-01", "1899-12-31", "2101-01-01", "2026-01-01T00:00:00Z"].map((date) => ({ ...valid, date })),
+      ...["extra", "family_id", "familyId", "id", "operationId", "createdAt", "updated_at"].map((key) => ({ ...valid, [key]: "injected" }))];
+    for (const data of invalid) {
+      const reply = await a.send(editPath(), "PUT", data);
+      assert.equal(reply.status, 400, JSON.stringify(data));
+      assert.deepEqual(reply.body, { error: "invalid_request" });
+    }
+    for (const version of [4, Number.MAX_SAFE_INTEGER]) {
+      assert.equal((await a.send(editPath(), "PUT", { ...valid, version })).status, 409);
+    }
+    for (const Cookie of [null, "vmeste_session=bad", `vmeste_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
+      const reply = await a.send(editPath(), "PUT", valid, { Cookie });
+      assert.equal(reply.status, 401);
+      assert.deepEqual(reply.body, { error: "unauthorized" });
+    }
+    for (const headers of [{ Origin: null }, { Origin: "null" }, { Origin: "https://evil.example" }, { "Sec-Fetch-Site": "cross-site" }, { "Sec-Fetch-Site": "same-site" }]) {
+      const reply = await a.send(editPath(), "PUT", valid, headers);
+      assert.equal(reply.status, 403);
+      assert.deepEqual(reply.body, { error: "forbidden" });
+      assert.equal(reply.headers.has("Access-Control-Allow-Origin"), false);
+    }
+    for (const [who, path] of [[other, editPath()], [a, "/api/expenses/missing"]]) {
+      const reply = await who.send(path, "PUT", valid);
+      assert.equal(reply.status, 404);
+      assert.deepEqual(reply.body, { error: "not_found" });
+    }
+    for (const contentType of [null, "text/plain"]) {
+      assert.equal((await a.send(editPath(), "PUT", valid, { "Content-Type": contentType })).status, 415);
+    }
+    assert.equal((await a.send(editPath(), "PUT", { ...valid, description: "x".repeat(1024) })).status, 413);
+    assert.equal((await a.send(editPath() + "?familyId=x", "PUT", valid)).status, 400);
+    assert.deepEqual(await snapshot(), saved);
+  });
+
+  await t.test("database update failures return a generic error without changes", async () => {
+    const saved = await snapshot();
+    await db.query("CREATE TRIGGER reject_update BEFORE UPDATE ON expenses BEGIN SELECT RAISE(ABORT, 'private detail'); END;");
+    try {
+      const reply = await a.send(editPath(), "PUT", { ...editInput, version: 3 });
+      assert.equal(reply.status, 503);
+      assert.deepEqual(reply.body, { error: "unavailable" });
+      assert.deepEqual(await snapshot(), saved);
+    } finally { await db.query("DROP TRIGGER reject_update;"); }
+  });
+
+  await t.test("expired and revoked sessions cannot read, create or edit", async () => {
+    const saved = await snapshot();
+    const revokedCookie = a.cookie;
+    await a.send("/api/session", "DELETE");
+    for (const method of ["GET", "POST"]) {
+      assert.equal((await a.send("/api/expenses", method, method === "POST" ? input : undefined, { Cookie: revokedCookie })).status, 401);
+    }
+    assert.equal((await a.send(editPath(), "PUT", { ...editInput, version: 3 }, { Cookie: revokedCookie })).status, 401);
+    await db.query("UPDATE sessions SET created_at = 0, expires_at = 1 WHERE revoked = 0;");
+    for (const who of [a, b]) {
+      assert.equal((await who.send("/api/expenses")).status, 401);
+      assert.equal((await post(who)).status, 401);
+      assert.equal((await who.send(editPath(), "PUT", { ...editInput, version: 3 })).status, 401);
+    }
+    assert.deepEqual(await snapshot(), saved);
+  });
+});

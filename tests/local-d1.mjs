@@ -10,6 +10,7 @@ const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../", import.meta.url));
 const wrangler = join(root, "node_modules/wrangler/bin/wrangler.js");
 export const firstMigration = "0001_families_and_expenses.sql";
+export const expensesMigration = "0003_expense_operations.sql";
 export const authMigration = "0002_family_auth.sql";
 
 export async function localD1(t) {

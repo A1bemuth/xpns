@@ -1,51 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
+import { client } from "./http-client.mjs";
 import { test } from "node:test";
 import { authMigration, firstMigration, localD1 } from "./local-d1.mjs";
 
 const digest = (kind, value) => createHash("sha256").update(`${kind}:${value}`).digest("hex");
 const wrongCode = "VMESTE-0000-0000-0000-0000-0000-0000-0000-0000";
-
-// Real HTTP clients with independent cookie jars. HTTPS accepts only the local
-// Wrangler test certificate; production transport settings are not modified.
-function client(getOrigin) {
-  let jar = "";
-  return {
-    get cookie() { return jar; },
-    async send(path, method = "GET", data, overrides = {}) {
-      const origin = getOrigin();
-      const headers = { ...(method === "GET" ? {} : { Origin: origin }), ...overrides };
-      if (!("Cookie" in headers) && jar) headers.Cookie = jar;
-      let body;
-      if (data !== undefined) {
-        body = typeof data === "string" ? data : JSON.stringify(data);
-        headers["Content-Type"] ??= "application/json";
-      }
-      for (const key of Object.keys(headers)) if (headers[key] === null) delete headers[key];
-      const response = await new Promise((resolve, reject) => {
-        const send = origin.startsWith("https:") ? httpsRequest : httpRequest;
-        const req = send(`${origin}${path}`, { method, headers, rejectUnauthorized: false }, (res) => {
-          const chunks = [];
-          res.on("data", (chunk) => chunks.push(chunk));
-          res.on("error", reject);
-          res.on("end", () => resolve(new Response(Buffer.concat(chunks), {
-            status: res.statusCode,
-            headers: Object.fromEntries(Object.entries(res.headers).map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : value])),
-          })));
-        });
-        req.on("error", reject);
-        req.end(body);
-      });
-      const setCookie = response.headers.get("Set-Cookie");
-      if (setCookie) jar = setCookie.split(";")[0];
-      assert.match(response.headers.get("Content-Type"), /application\/json/);
-      assert.equal(response.headers.get("Cache-Control"), "no-store");
-      return { status: response.status, body: await response.json(), headers: response.headers };
-    },
-  };
-}
 
 function checkCookie(header, secure, deleted = false) {
   assert.match(header, /; HttpOnly(?:;|$)/);

@@ -14,6 +14,7 @@
     "test:api": "playwright test tests/api.spec.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
     "test:db": "node --test tests/db-migrations.test.mjs",
+    "test:expenses": "node --test tests/expenses.test.mjs",
     "test:auth": "node --test tests/auth.test.mjs"
   },
   "dependencies": {

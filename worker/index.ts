@@ -1,4 +1,5 @@
 import { handleAuth } from "./auth";
+import { handleExpenses } from "./expenses";
 
 export default {
   async fetch(request, env) {
@@ -17,6 +18,7 @@ export default {
     }
 
     return await handleAuth(request, env.DB)
+      ?? await handleExpenses(request, env.DB)
       ?? Response.json({ error: "Not found" }, { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
