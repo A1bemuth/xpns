@@ -1,16 +1,8 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { categories, MAX_AMOUNT, TIME_ZONE } from "../src/model.ts";
+import { localD1, firstMigration, authMigration } from "./local-d1.mjs";
 
-const exec = promisify(execFile);
-const root = fileURLToPath(new URL("../", import.meta.url));
-const wrangler = join(root, "node_modules/wrangler/bin/wrangler.js");
 const timestamp = "2026-11-11T17:00:00.000Z";
 const family = {
   id: "family-1",
@@ -42,22 +34,8 @@ function insert(table, row) {
 }
 
 test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) => {
-  const state = await mkdtemp(join(tmpdir(), "vmeste-d1-test-"));
-  t.after(() => rm(state, { recursive: true, force: true }));
-
-  const run = (...args) => exec(process.execPath, [wrangler, ...args], {
-    cwd: root,
-    env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" },
-    timeout: 30_000,
-  });
-  const local = ["--local", "--config", "wrangler.jsonc", "--persist-to", state];
-  const migrate = () => run("d1", "migrations", "apply", "DB", ...local);
-  const query = async (sql) => {
-    const { stdout } = await run("d1", "execute", "DB", ...local, "--json", "--command", sql);
-    const results = JSON.parse(stdout);
-    for (const result of results) assert.equal(result.success, true);
-    return results.map((result) => result.results);
-  };
+  const { stage, migrate, query } = await localD1(t);
+  await stage(firstMigration);
 
   await t.test("applies to an empty database and round-trips a family and expense", async () => {
     await migrate();
@@ -67,10 +45,18 @@ test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) =>
     assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses;"), [[family], [expense]]);
   });
 
-  await t.test("reapplying migrations preserves rows and records the migration only once", async () => {
+  await t.test("upgrades the populated first schema without changing families or expenses", async () => {
+    await stage(authMigration);
     await migrate();
     assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses;"), [[family], [expense]]);
-    assert.deepEqual(await query("SELECT name FROM d1_migrations;"), [[{ name: "0001_families_and_expenses.sql" }]]);
+    assert.deepEqual(await query("SELECT * FROM family_access_codes; SELECT * FROM sessions;"), [[], []]);
+  });
+
+  await t.test("reapplying migrations preserves rows and records each migration only once", async () => {
+    await migrate();
+    assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses;"), [[family], [expense]]);
+    assert.deepEqual(await query("SELECT name FROM d1_migrations ORDER BY id;"),
+      [[{ name: firstMigration }, { name: authMigration }]]);
   });
 
   await t.test("requires every field and indexes family history in date/creation order", async () => {
@@ -131,4 +117,50 @@ test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) =>
   await t.test("failed inserts leave no rows", async () => {
     assert.deepEqual(await query("SELECT * FROM expenses WHERE id = 'invalid-expense'; SELECT * FROM families WHERE id = 'invalid-family';"), [[], []]);
   });
+
+  const access = { family_id: family.id, code_hash: "a".repeat(64), created_at: 1 };
+  const session = { id: "session-1", family_id: family.id, token_hash: "b".repeat(64), created_at: 1, expires_at: 2, revoked: 0 };
+  await t.test("auth tables require fields, enforce foreign keys and index lookups and expiry", async () => {
+    await query(insert("family_access_codes", access) + insert("sessions", session));
+    assert.deepEqual(await query("SELECT * FROM family_access_codes; SELECT * FROM sessions;"), [[access], [session]]);
+    const [codes, sessions, limits, familyIndex, expiryIndex, limitExpiryIndex, codeKeys, sessionKeys] = await query(`
+      PRAGMA table_info(family_access_codes); PRAGMA table_info(sessions); PRAGMA table_info(login_rate_limits);
+      PRAGMA index_info(sessions_family_id); PRAGMA index_info(sessions_expires_at);
+      PRAGMA index_info(login_rate_limits_expires_at);
+      PRAGMA foreign_key_list(family_access_codes); PRAGMA foreign_key_list(sessions);
+    `);
+    for (const column of [...codes, ...sessions, ...limits]) assert.equal(column.notnull, 1, column.name);
+    assert.deepEqual(familyIndex.map((c) => c.name), ["family_id"]);
+    assert.deepEqual(expiryIndex.map((c) => c.name), ["expires_at"]);
+    assert.deepEqual(limitExpiryIndex.map((c) => c.name), ["expires_at"]);
+    for (const keys of [codeKeys, sessionKeys]) {
+      assert.equal(keys[0].table, "families");
+      assert.equal(keys[0].from, "family_id");
+      assert.equal(keys[0].to, "id");
+    }
+    await query(insert("families", { id: "family-2", created_at: timestamp }));
+  });
+
+  const invalidAuth = [
+    ["code references a missing family", "family_access_codes", { ...access, family_id: "missing" }],
+    ["one code per family", "family_access_codes", { ...access, code_hash: "c".repeat(64) }],
+    ["unique code hash", "family_access_codes", { ...access, family_id: "family-2" }],
+    ["invalid code hash", "family_access_codes", { ...access, family_id: "family-2", code_hash: "z".repeat(64) }],
+    ["session references a missing family", "sessions", { ...session, id: "new", token_hash: "c".repeat(64), family_id: "missing" }],
+    ["unique session ID", "sessions", { ...session, token_hash: "c".repeat(64) }],
+    ["unique token hash", "sessions", { ...session, id: "new" }],
+    ["invalid token hash", "sessions", { ...session, id: "new", token_hash: "raw-token" }],
+    ["positive session lifetime", "sessions", { ...session, id: "new", token_hash: "c".repeat(64), expires_at: 1 }],
+    ["nonnegative creation time", "sessions", { ...session, id: "new", token_hash: "c".repeat(64), created_at: -1 }],
+    ["boolean revocation", "sessions", { ...session, id: "new", token_hash: "c".repeat(64), revoked: 2 }],
+    ["bounded attempt count", "login_rate_limits", { key_hash: "d".repeat(64), attempts: 12, expires_at: 1 }],
+  ];
+  for (const [name, table, row] of invalidAuth) {
+    await t.test(`auth constraint: ${name}`, async () => {
+      await assert.rejects(query(insert(table, row)), (error) => {
+        assert.match(`${error.stdout}\n${error.stderr}`, /constraint failed/i);
+        return true;
+      });
+    });
+  }
 });

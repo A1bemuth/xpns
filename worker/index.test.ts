@@ -20,3 +20,32 @@ describe("health check failures", () => {
     if (stage === "query") expect(first).toHaveBeenCalledOnce();
   });
 });
+
+describe("auth infrastructure failures", () => {
+  it.each([
+    ["POST", "/api/families", {}],
+    ["POST", "/api/session", { code: "VMESTE-0000-0000-0000-0000-0000-0000-0000-0000" }],
+    ["GET", "/api/session", undefined],
+    ["DELETE", "/api/session", undefined],
+  ] as const)("returns a generic JSON error for %s %s", async (method, path, body) => {
+    const env = { DB: { prepare: vi.fn(() => { throw new Error("private D1 details"); }) } } as unknown as Env;
+    const response = await worker.fetch(new Request(`https://example.test${path}`, {
+      method,
+      headers: { Origin: "https://example.test", "Content-Type": "application/json", Cookie: `vmeste_session=${"a".repeat(64)}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }), env);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "unavailable" });
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.has("Set-Cookie")).toBe(false);
+  });
+});
+
+it.each([["GET", "/api/families"], ["PUT", "/api/session"], ["constructor", "/api/session"]])(
+  "returns the existing JSON 404 for unsupported %s %s", async (method, path) => {
+    const env = { DB: {} } as Env;
+    const response = await worker.fetch(new Request(`http://localhost${path}`, { method }), env);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "Not found" });
+  },
+);

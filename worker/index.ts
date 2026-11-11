@@ -1,3 +1,5 @@
+import { handleAuth } from "./auth";
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -14,6 +16,7 @@ export default {
       }
     }
 
-    return Response.json({ error: "Not found" }, { status: 404 });
+    return await handleAuth(request, env.DB)
+      ?? Response.json({ error: "Not found" }, { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
