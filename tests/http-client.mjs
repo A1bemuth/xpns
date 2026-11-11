@@ -15,6 +15,7 @@ export function client(getOrigin) {
       let body;
       if (data !== undefined) {
         body = typeof data === "string" ? data : JSON.stringify(data);
+        headers["Content-Length"] = Buffer.byteLength(body);
         if (!("Content-Type" in headers)) headers["Content-Type"] = "application/json";
       }
       for (const key of Object.keys(headers)) if (headers[key] === null) delete headers[key];

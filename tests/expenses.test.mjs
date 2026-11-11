@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { client } from "./http-client.mjs";
-import { localD1, firstMigration, authMigration, expensesMigration } from "./local-d1.mjs";
+import { localD1, firstMigration, authMigration, expensesMigration, deletionMigration } from "./local-d1.mjs";
 
 const input = { amount: 185000, description: "Фрукты", category: "groceries", date: "2028-02-29", operationId: "purchase-1" };
 const counts = "SELECT count(*) AS n FROM expenses; SELECT count(*) AS n FROM expense_operations;";
 
 test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, async (t) => {
   const db = await localD1(t);
-  for (const migration of [firstMigration, authMigration, expensesMigration]) await db.stage(migration);
+  for (const migration of [firstMigration, authMigration, expensesMigration, deletionMigration]) await db.stage(migration);
   await db.migrate();
   let origin = await db.start();
   const a = client(() => origin), b = client(() => origin), other = client(() => origin);
@@ -228,7 +228,118 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
     } finally { await db.query("DROP TRIGGER reject_update;"); }
   });
 
-  await t.test("expired and revoked sessions cannot read, create or edit", async () => {
+  await t.test("invalid deletions and access failures leave all data unchanged", async () => {
+    const saved = await snapshot();
+    const valid = { version: 3 };
+    const invalid = ["{", null, [], {}, true,
+      ...[0, -1, 1.5, "3", null, Number.MAX_SAFE_INTEGER + 1].map((version) => ({ version })),
+      ...["extra", "family_id", "familyId", "id", "operationId", "deleted_at"].map((key) => ({ ...valid, [key]: "injected" }))];
+    for (const data of invalid) {
+      const reply = await a.send(editPath(), "DELETE", data);
+      assert.equal(reply.status, 400, JSON.stringify(data));
+      assert.deepEqual(reply.body, { error: "invalid_request" });
+    }
+    for (const Cookie of [null, "vmeste_session=bad", `vmeste_session=${"f".repeat(64)}`, `${a.cookie}; ${a.cookie}`]) {
+      const reply = await a.send(editPath(), "DELETE", valid, { Cookie });
+      assert.equal(reply.status, 401);
+      assert.deepEqual(reply.body, { error: "unauthorized" });
+    }
+    for (const headers of [{ Origin: null }, { Origin: "null" }, { Origin: "https://evil.example" }, { "Sec-Fetch-Site": "cross-site" }, { "Sec-Fetch-Site": "same-site" }]) {
+      const reply = await a.send(editPath(), "DELETE", valid, headers);
+      assert.equal(reply.status, 403);
+      assert.deepEqual(reply.body, { error: "forbidden" });
+      assert.equal(reply.headers.has("Access-Control-Allow-Origin"), false);
+    }
+    for (const [who, path] of [[other, editPath()], [a, "/api/expenses/missing"]]) {
+      const reply = await who.send(path, "DELETE", valid);
+      assert.equal(reply.status, 404);
+      assert.deepEqual(reply.body, { error: "not_found" });
+    }
+    for (const contentType of [null, "text/plain"]) {
+      assert.equal((await a.send(editPath(), "DELETE", valid, { "Content-Type": contentType })).status, 415);
+    }
+    assert.equal((await a.send(editPath(), "DELETE", { ...valid, extra: "x".repeat(1024) })).status, 413);
+    assert.equal((await a.send(editPath() + "?familyId=x", "DELETE", valid)).status, 400);
+    const expense = (await a.send("/api/expenses")).body.expenses.find((row) => row.id === created.body.expense.id);
+    for (const version of [1, 4, Number.MAX_SAFE_INTEGER]) {
+      const reply = await a.send(editPath(), "DELETE", { version });
+      assert.equal(reply.status, 409);
+      assert.deepEqual(reply.body, { error: "version_conflict", expense });
+    }
+    assert.deepEqual(await snapshot(), saved);
+  });
+
+  await t.test("failed deletion returns unavailable and rolls back", async () => {
+    const saved = await snapshot();
+    await db.query("CREATE TRIGGER reject_delete BEFORE UPDATE OF deleted_at ON expenses BEGIN SELECT RAISE(ABORT, 'private detail'); END;");
+    try {
+      const reply = await a.send(editPath(), "DELETE", { version: 3 });
+      assert.equal(reply.status, 503);
+      assert.deepEqual(reply.body, { error: "unavailable" });
+      assert.deepEqual(await snapshot(), saved);
+    } finally { await db.query("DROP TRIGGER reject_delete;"); }
+  });
+
+  await t.test("soft deletion hides both histories and preserves creation replay across restart", async () => {
+    const before = Date.now();
+    const saved = await snapshot();
+    const reply = await b.send(editPath(), "DELETE", { version: 3 });
+    assert.equal(reply.status, 200);
+    assert.deepEqual(reply.body, { deleted: true });
+    const after = await snapshot();
+    const original = saved[0].find((row) => row.id === created.body.expense.id);
+    const deleted = after[0].find((row) => row.id === original.id);
+    assert.deepEqual(deleted, { ...original, version: 4, updated_at: deleted.deleted_at, deleted_at: deleted.deleted_at });
+    assert.match(deleted.deleted_at, /Z$/);
+    assert.ok(Date.parse(deleted.deleted_at) >= before && Date.parse(deleted.deleted_at) <= Date.now());
+    assert.deepEqual(after[1], saved[1]);
+    for (const who of [a, b]) {
+      assert.deepEqual((await who.send("/api/expenses")).body.expenses.map((row) => row.id).sort(),
+        saved[0].filter((row) => row.family_id === family.body.family.id && row.id !== original.id).map((row) => row.id).sort());
+    }
+    for (const method of ["PUT", "DELETE"]) {
+      for (const version of [3, 4]) {
+        const reply = await a.send(editPath(), method, method === "PUT" ? { ...editInput, version } : { version });
+        assert.equal(reply.status, 404);
+        assert.deepEqual(reply.body, { error: "not_found" });
+      }
+    }
+    for (const restart of [false, true]) {
+      if (restart) origin = await db.start();
+      const replay = await post(b);
+      assert.equal(replay.status, 201);
+      assert.deepEqual(replay.body, created.body);
+      assert.deepEqual(await snapshot(), after);
+      assert.equal((await a.send("/api/expenses")).body.expenses.some((row) => row.id === original.id), false);
+    }
+  });
+
+  await t.test("only one concurrent PUT and DELETE of the same version succeeds", async () => {
+    for (let i = 0; i < 4; i++) {
+      const fresh = await post(a, { ...input, operationId: `delete-race-${i}` });
+      const path = `/api/expenses/${fresh.body.expense.id}`;
+      const operations = [() => a.send(path, "PUT", editInput), () => b.send(path, "DELETE", { version: 1 })];
+      // Vary dispatch order without depending on which request wins scheduling.
+      if (i % 2) operations.reverse();
+      const replies = await Promise.all(operations.map((send) => send()));
+      assert.equal(replies.filter((reply) => reply.status === 200).length, 1);
+      const winner = replies.find((reply) => reply.status === 200);
+      const loser = replies.find((reply) => reply.status !== 200);
+      const visible = (await b.send("/api/expenses")).body.expenses.find((row) => row.id === fresh.body.expense.id);
+      if (winner.body.deleted) {
+        assert.equal(loser.status, 404);
+        assert.deepEqual(loser.body, { error: "not_found" });
+        assert.equal(visible, undefined);
+      } else {
+        assert.equal(loser.status, 409);
+        assert.deepEqual(loser.body, { error: "version_conflict", expense: winner.body.expense });
+        assert.equal(visible.version, 2);
+        assert.deepEqual(visible, winner.body.expense);
+      }
+    }
+  });
+
+  await t.test("expired and revoked sessions cannot read, create, edit or delete", async () => {
     const saved = await snapshot();
     const revokedCookie = a.cookie;
     await a.send("/api/session", "DELETE");
@@ -236,10 +347,12 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
       assert.equal((await a.send("/api/expenses", method, method === "POST" ? input : undefined, { Cookie: revokedCookie })).status, 401);
     }
     assert.equal((await a.send(editPath(), "PUT", { ...editInput, version: 3 }, { Cookie: revokedCookie })).status, 401);
+    assert.equal((await a.send(editPath(), "DELETE", { version: 3 }, { Cookie: revokedCookie })).status, 401);
     await db.query("UPDATE sessions SET created_at = 0, expires_at = 1 WHERE revoked = 0;");
     for (const who of [a, b]) {
       assert.equal((await who.send("/api/expenses")).status, 401);
       assert.equal((await post(who)).status, 401);
+      assert.equal((await who.send(editPath(), "DELETE", { version: 3 })).status, 401);
       assert.equal((await who.send(editPath(), "PUT", { ...editInput, version: 3 })).status, 401);
     }
     assert.deepEqual(await snapshot(), saved);

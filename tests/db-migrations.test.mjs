@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { categories, MAX_AMOUNT, TIME_ZONE } from "../src/model.ts";
-import { localD1, firstMigration, authMigration, expensesMigration } from "./local-d1.mjs";
+import { localD1, firstMigration, authMigration, expensesMigration, deletionMigration } from "./local-d1.mjs";
 
 const timestamp = "2026-11-11T17:00:00.000Z";
 const family = {
@@ -58,11 +58,25 @@ test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) =>
     assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses; SELECT * FROM expense_operations;"), [[family], [expense], []]);
   });
 
+  const operation = {
+    family_id: family.id, operation_id: "existing-operation",
+    request_json: '{"amount":1}', response_json: '{"expense":{"id":"expense-1","version":1}}',
+    expense_id: expense.id,
+  };
+  await t.test("soft deletion migration preserves expenses and saved operation responses", async () => {
+    await query(insert("expense_operations", operation));
+    await stage(deletionMigration);
+    await migrate();
+    expense.deleted_at = null;
+    assert.deepEqual(await query("SELECT * FROM expenses; SELECT * FROM expense_operations;"), [[expense], [operation]]);
+  });
+
   await t.test("reapplying migrations preserves rows and records each migration only once", async () => {
     await migrate();
     assert.deepEqual(await query("SELECT * FROM families; SELECT * FROM expenses;"), [[family], [expense]]);
+    assert.deepEqual(await query("SELECT * FROM expense_operations;"), [[operation]]);
     assert.deepEqual(await query("SELECT name FROM d1_migrations ORDER BY id;"),
-      [[{ name: firstMigration }, { name: authMigration }, { name: expensesMigration }]]);
+      [[{ name: firstMigration }, { name: authMigration }, { name: expensesMigration }, { name: deletionMigration }]]);
   });
 
   await t.test("requires every field and indexes family history in date/creation order", async () => {
@@ -71,7 +85,7 @@ test("D1 migrations and storage constraints", { timeout: 240_000 }, async (t) =>
       PRAGMA table_info(expenses);
       PRAGMA index_info(expenses_family_date_created_at);
     `);
-    for (const column of [...familyColumns, ...expenseColumns]) assert.equal(column.notnull, 1, column.name);
+    for (const column of [...familyColumns, ...expenseColumns]) assert.equal(column.notnull, column.name === "deleted_at" ? 0 : 1, column.name);
     assert.deepEqual(indexColumns.map((column) => column.name), ["family_id", "date", "created_at"]);
   });
 

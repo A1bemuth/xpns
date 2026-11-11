@@ -64,27 +64,51 @@ async function updateExpense(request: Request, db: D1Database, familyId: string,
   const [updated, current] = await db.batch<Expense>([
     db.prepare(`UPDATE expenses SET amount = ?, description = ?, category = ?, date = ?,
       version = version + 1, updated_at = ?
-      WHERE id = ? AND family_id = ? AND version = ? RETURNING ${FIELDS}`)
+      WHERE id = ? AND family_id = ? AND deleted_at IS NULL AND version = ? RETURNING ${FIELDS}`)
       .bind(amount, description, category, date, new Date().toISOString(), id, familyId, version),
-    db.prepare(`SELECT ${FIELDS} FROM expenses WHERE id = ? AND family_id = ?`).bind(id, familyId),
+    db.prepare(`SELECT ${FIELDS} FROM expenses WHERE id = ? AND family_id = ? AND deleted_at IS NULL`).bind(id, familyId),
   ]);
   if (updated.results[0]) return json({ expense: updated.results[0] });
   if (current.results[0]) return json({ error: "version_conflict", expense: current.results[0] }, 409);
   throw new ApiError(404, "not_found");
 }
 
+async function deleteExpense(request: Request, db: D1Database, familyId: string, id: string) {
+  const input = await readObject(request);
+  const { version } = input;
+  if (Object.keys(input).length !== 1
+    || typeof version !== "number" || !Number.isSafeInteger(version) || version < 1) {
+    throw new ApiError(400, "invalid_request");
+  }
+  const timestamp = new Date().toISOString();
+  // Serialize the conditional deletion and conflict snapshot with competing edits.
+  // Keep the row and its operation result so creation retries never resurrect it.
+  const [deleted, current] = await db.batch<Expense>([
+    db.prepare(`UPDATE expenses SET deleted_at = ?, updated_at = ?, version = version + 1
+      WHERE id = ? AND family_id = ? AND deleted_at IS NULL AND version = ? RETURNING ${FIELDS}`)
+      .bind(timestamp, timestamp, id, familyId, version),
+    db.prepare(`SELECT ${FIELDS} FROM expenses WHERE id = ? AND family_id = ? AND deleted_at IS NULL`)
+      .bind(id, familyId),
+  ]);
+  if (deleted.results[0]) return json({ deleted: true });
+  if (current.results[0]) return json({ error: "version_conflict", expense: current.results[0] }, 409);
+  throw new ApiError(404, "not_found");
+}
+
 export async function handleExpenses(request: Request, db: D1Database): Promise<Response | null> {
   const url = new URL(request.url);
-  const edit = request.method === "PUT" ? /^\/api\/expenses\/([^/]+)$/.exec(url.pathname) : null;
+  const edit = ["PUT", "DELETE"].includes(request.method) ? /^\/api\/expenses\/([^/]+)$/.exec(url.pathname) : null;
   if (!edit && (url.pathname !== "/api/expenses" || !["GET", "POST"].includes(request.method))) return null;
   try {
     if (request.method !== "GET") checkCsrf(request);
     if (url.search) throw new ApiError(400, "invalid_request");
     const family = await requireSession(request, db);
-    if (edit) return await updateExpense(request, db, family.id, edit[1]);
+    if (edit) return request.method === "DELETE"
+      ? await deleteExpense(request, db, family.id, edit[1])
+      : await updateExpense(request, db, family.id, edit[1]);
     if (request.method === "POST") return await createExpense(request, db, family.id);
     const rows = await db.prepare(`SELECT ${FIELDS} FROM expenses
-      WHERE family_id = ? ORDER BY date DESC, created_at DESC, id ASC`).bind(family.id).all<Expense>();
+      WHERE family_id = ? AND deleted_at IS NULL ORDER BY date DESC, created_at DESC, id ASC`).bind(family.id).all<Expense>();
     return json({ expenses: rows.results });
   } catch (error) {
     if (error instanceof ApiError) return json({ error: error.message }, error.status, error.headers);
