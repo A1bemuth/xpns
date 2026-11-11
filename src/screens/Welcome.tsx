@@ -1,6 +1,12 @@
 import { ArrowRight } from "lucide-react";
-import { BottomActions, Button } from "../components";
-export function Welcome({ navigate }: { navigate: (path: string) => void }) {
+import { BottomActions, Button, ErrorNotice } from "../components";
+export function Welcome({ navigate, mode, createGroup, busy, error }: {
+  navigate: (path: string) => void;
+  mode: "demo" | "server";
+  createGroup: () => void;
+  busy: boolean;
+  error: string;
+}) {
   return (
     <div className="screen welcome-screen">
       <header className="brand-header">
@@ -49,14 +55,15 @@ export function Welcome({ navigate }: { navigate: (path: string) => void }) {
         </p>
       </div>
       <BottomActions>
-        <Button onClick={() => navigate("/created")}>
+        {error && <ErrorNotice>{error}</ErrorNotice>}
+        <Button onClick={createGroup} busy={busy}>
           Создать групповой бюджет <ArrowRight size={20} />
         </Button>
         <Button secondary onClick={() => navigate("/login")}>
           Войти по коду
         </Button>
-        <p className="demo-note">Демо · данные только в этом браузере</p>
-        <a className="catalog-link" href="#/catalog">
+        <p className="demo-note">{mode === "demo" ? "Демо · данные только в этом браузере" : "Общий доступ по коду группы"}</p>
+        <a onClick={e => { if (busy) e.preventDefault(); }} aria-disabled={busy} className="catalog-link" href="#/catalog">
           Каталог экранов
         </a>
       </BottomActions>

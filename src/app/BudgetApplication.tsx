@@ -41,9 +41,9 @@ export function BudgetApplication({
   const route = scene ? localRoute : externalRoute;
   const [modal, setModal] = useState<Modal>(scene?.modal ?? null);
   const [highlighted, setHighlighted] = useState("");
-  const closeModal = () => setModal(null);
+  const closeModal = () => { if (!access.isBusy()) setModal(null); };
   const navigate = (path: string, replace = false) => {
-    if (editor.isSending()) return;
+    if (editor.isSending() || access.isBusy()) return;
     editor.clearError();
     access.clearError();
     closeModal();
@@ -77,6 +77,8 @@ export function BudgetApplication({
   });
   const access = useGroupAccess({
     access: runtime.access,
+    mode: runtime.mode,
+    capabilities: runtime.capabilities,
     code: snapshot.code,
     accept: setSnapshot,
     navigate,
@@ -108,17 +110,18 @@ export function BudgetApplication({
       navigateHash(snapshot.session ? "/history" : "/welcome", true);
     else if (
       !snapshot.session &&
-      !["/welcome", "/login", "/created"].includes(route)
+      !(runtime.mode === "demo" ? ["/welcome", "/login", "/created"] : ["/welcome", "/login"]).includes(route)
     )
       navigateHash("/welcome", true);
-  }, [route, snapshot.session, scene]);
+  }, [route, snapshot.session, scene, runtime.mode]);
 
   function renderScreen() {
-    if (route === "/welcome" || route === "/")
-      return <Welcome navigate={navigate} />;
+    if (route === "/welcome" || route === "/" || (route === "/created" && runtime.mode === "server" && !snapshot.session))
+      return <Welcome navigate={navigate} mode={runtime.mode} createGroup={access.createGroup} busy={access.busy} error={access.error} />;
     if (route === "/created")
       return (
         <CreatedScreen
+          mode={runtime.mode}
           code={snapshot.code}
           error={access.error}
           navigate={navigate}
@@ -130,6 +133,7 @@ export function BudgetApplication({
     if (route === "/login")
       return (
         <LoginScreen
+          mode={runtime.mode}
           code={snapshot.code}
           error={access.error}
           navigate={navigate}
@@ -143,6 +147,7 @@ export function BudgetApplication({
     if (route === "/history")
       return (
         <HistoryScreen
+          mode={runtime.mode}
           expenses={filters.expenses}
           filters={filters.filters}
           allEmpty={!snapshot.expenses.length}
@@ -190,11 +195,14 @@ export function BudgetApplication({
     if (route === "/group")
       return (
         <GroupScreen
+          busy={access.busy}
+          capabilities={runtime.capabilities}
+          mode={runtime.mode}
           code={snapshot.code}
           navigate={navigate}
           copyCode={access.copyCode}
-          changeCode={() => setModal("change-code")}
-          endSessions={() => setModal("sessions")}
+          changeCode={() => { if (runtime.capabilities.rotateCode) setModal("change-code"); }}
+          endSessions={() => { if (runtime.capabilities.endOtherSessions) setModal("sessions"); }}
           logout={() => setModal("logout")}
         />
       );
@@ -223,7 +231,7 @@ export function BudgetApplication({
           {runtime.issue}
         </div>
       )}
-      <fieldset className="control-group" disabled={editor.busy}>
+      <fieldset className="control-group" disabled={editor.busy || access.busy}>
         {renderScreen()}
       </fieldset>
       {toast && (
@@ -236,6 +244,8 @@ export function BudgetApplication({
         </div>
       )}
       <BudgetSheets
+        mode={runtime.mode}
+        capabilities={runtime.capabilities}
         modal={modal}
         close={closeModal}
         filters={filters}

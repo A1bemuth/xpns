@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { BottomActions, Button, ErrorNotice, PageHeader } from "../components";
 
 type Props = {
+  mode: "demo" | "server";
   code: string | null;
   error: string;
   navigate: (path: string) => void;
@@ -12,6 +13,7 @@ type Props = {
   checking: boolean;
 };
 export function LoginScreen({
+  mode,
   code,
   error,
   navigate,
@@ -51,16 +53,16 @@ export function LoginScreen({
           id="group-code"
           className="text-input code-input"
           autoComplete="off"
-          autoCapitalize="characters"
+          autoCapitalize={mode === "demo" ? "characters" : "off"}
           spellCheck={false}
-          placeholder="Например, XPNS-2026"
+          placeholder={mode === "demo" ? "Например, XPNS-2026" : "Вставьте полный код группы"}
           value={loginCode}
           onChange={(e) => {
             changeLoginCode(e.target.value);
           }}
-          maxLength={40}
+          maxLength={mode === "demo" ? 40 : undefined}
           aria-invalid={!!loginError}
-          aria-describedby={loginError ? "login-error" : code !== null ? "code-help" : undefined}
+          aria-describedby={loginError ? "login-error" : mode === "demo" && code !== null ? "code-help" : undefined}
         />
         {loginError && (
           <ErrorNotice>
@@ -68,7 +70,7 @@ export function LoginScreen({
           </ErrorNotice>
         )}
         {error && <ErrorNotice>{error}</ErrorNotice>}
-        {code !== null && <p className="caption" id="code-help">
+        {mode === "demo" && code !== null && <p className="caption" id="code-help">
           Демо-доступ только к этому браузеру.
           <br />
           Код для знакомства:{" "}

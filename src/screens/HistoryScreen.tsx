@@ -11,6 +11,7 @@ import {
 } from "../model";
 import { BudgetHeader } from "./BudgetHeader";
 export function HistoryScreen({
+  mode,
   expenses,
   allEmpty,
   filters,
@@ -22,6 +23,7 @@ export function HistoryScreen({
   reset,
   add,
 }: {
+  mode: "demo" | "server";
   expenses: Expense[];
   allEmpty: boolean;
   filters: Filters;
@@ -111,7 +113,7 @@ export function HistoryScreen({
           <h2>{allEmpty ? "Начнём с малого" : "Здесь пока тихо"}</h2>
           <p>
             {allEmpty
-              ? "Кофе, продукты или поездка домой — добавьте свой первый расход."
+              ? mode === "server" ? "В группе пока нет расходов. Добавьте первый общий расход." : "Кофе, продукты или поездка домой — добавьте свой первый расход."
               : "За этот период нет расходов с выбранными условиями."}
           </p>
           <Button secondary onClick={allEmpty ? add : reset}>

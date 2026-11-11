@@ -1,3 +1,4 @@
+import { CodeAdvice } from "../features/access/CodeAdvice";
 import {
   Coins,
   Copy,
@@ -11,6 +12,9 @@ import { IconButton, MenuRow, PageHeader } from "../components";
 import { TIME_ZONE } from "../model";
 
 type Props = {
+  busy: boolean;
+  mode: "demo" | "server";
+  capabilities: { rotateCode: boolean; endOtherSessions: boolean };
   code: string | null;
   navigate: (path: string) => void;
   copyCode: () => void;
@@ -19,6 +23,9 @@ type Props = {
   logout: () => void;
 };
 export function GroupScreen({
+  busy,
+  capabilities,
+  mode,
   code,
   navigate,
   copyCode,
@@ -48,9 +55,7 @@ export function GroupScreen({
         </IconButton>}
       </div>
       <p className="caption">
-        Демонстрационный доступ.
-        <br />
-        Код работает только в этом браузере.
+        {mode === "server" ? <CodeAdvice code={code} /> : <>Демонстрационный доступ.<br />Код работает только в этом браузере.</>}
       </p>
       <div className="settings-facts">
         <div>
@@ -67,16 +72,16 @@ export function GroupScreen({
         </div>
       </div>
       <div className="menu-list">
-        <MenuRow
+        {capabilities.rotateCode && <MenuRow
           icon={<KeyRound size={21} />}
           title="Сменить код группы"
           onClick={changeCode}
-        />
-        <MenuRow
+        />}
+        {capabilities.endOtherSessions && <MenuRow
           icon={<ShieldCheck size={21} />}
           title="Завершить другие сессии"
           onClick={endSessions}
-        />
+        />}
         <MenuRow
           icon={<LogOut size={21} />}
           title="Выйти из бюджета"
@@ -86,7 +91,7 @@ export function GroupScreen({
       <p className="group-footer">
         вместе.<span>Чуть больше ясности каждый день.</span>
       </p>
-      <a className="catalog-link" href="#/catalog">
+      <a onClick={e => { if (busy) e.preventDefault(); }} aria-disabled={busy} className="catalog-link" href="#/catalog">
         Каталог экранов и состояний
       </a>
     </div>

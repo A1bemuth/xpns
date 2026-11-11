@@ -10,6 +10,7 @@ import { CategoryFilter } from "../features/filters/CategoryFilter";
 import { PeriodFilter } from "../features/filters/PeriodFilter";
 import type { useBudgetFilters } from "../features/filters/useBudgetFilters";
 import { isValidDate, type Expense } from "../model";
+import type { BudgetRuntime } from "./runtime";
 import type { Modal } from "./types";
 
 const titles: Record<NonNullable<Modal>, string> = {
@@ -24,6 +25,8 @@ const titles: Record<NonNullable<Modal>, string> = {
   logout: "Выйти из бюджета?",
 };
 export function BudgetSheets({
+  mode,
+  capabilities,
   modal,
   close,
   filters,
@@ -33,6 +36,8 @@ export function BudgetSheets({
   selected,
   code,
 }: {
+  mode: BudgetRuntime["mode"];
+  capabilities: BudgetRuntime["capabilities"];
   modal: Modal;
   close: () => void;
   filters: ReturnType<typeof useBudgetFilters>;
@@ -42,7 +47,7 @@ export function BudgetSheets({
   selected?: Expense;
   code: string | null;
 }) {
-  if (!modal) return null;
+  if (!modal || (modal === "change-code" && !capabilities.rotateCode) || (modal === "sessions" && !capabilities.endOtherSessions)) return null;
   const finish = (action: () => void) => {
     action();
     close();
@@ -121,6 +126,8 @@ export function BudgetSheets({
       )}
       {modal === "logout" && (
         <LogoutConfirmation
+          mode={mode}
+          error={access.error}
           code={code}
           confirm={access.logout}
           close={close}

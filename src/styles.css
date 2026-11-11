@@ -1531,3 +1531,7 @@ fieldset.control-group {
   margin: 0;
   min-width: 0;
 }
+
+.group-code-card > button {
+  flex-shrink: 0;
+}

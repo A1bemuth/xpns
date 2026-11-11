@@ -1,7 +1,9 @@
+import { CodeAdvice } from "../features/access/CodeAdvice";
 import { ArrowRight, Copy, UsersRound } from "lucide-react";
 import { BottomActions, Button, ErrorNotice, PageHeader } from "../components";
 
 type Props = {
+  mode: "demo" | "server";
   code: string | null;
   error: string;
   navigate: (path: string) => void;
@@ -10,6 +12,7 @@ type Props = {
   busy: boolean;
 };
 export function CreatedScreen({
+  mode,
   code,
   error,
   navigate,
@@ -42,9 +45,7 @@ export function CreatedScreen({
           </Button>
         </div>
         <p className="caption centered">
-          Это демонстрационный код.
-          <br />
-          Он работает только в этом браузере.
+          {mode === "server" ? <CodeAdvice code={code} /> : <>Это демонстрационный код.<br />Он работает только в этом браузере.</>}
         </p>
       </div>
       <BottomActions>
@@ -52,7 +53,7 @@ export function CreatedScreen({
         <Button onClick={enterBudget} busy={busy}>
           Перейти в бюджет <ArrowRight size={20} />
         </Button>
-        <p className="demo-note">Внутри — вымышленные расходы для знакомства</p>
+        {mode === "demo" && <p className="demo-note">Внутри — вымышленные расходы для знакомства</p>}
       </BottomActions>
     </div>
   );
