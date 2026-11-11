@@ -1,6 +1,6 @@
 import { CircleCheck, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Button, IconButton, PageHeader } from "../components";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Button, ErrorNotice, IconButton, PageHeader } from "../components";
 import { useGroupAccess } from "../features/access/useGroupAccess";
 import { useDeleteExpense } from "../features/expenses/useDeleteExpense";
 import { useExpenseEditor } from "../features/expenses/useExpenseEditor";
@@ -23,8 +23,31 @@ import { navigateHash } from "./useRoute";
 import { useScreenFocus } from "./useScreenFocus";
 import { useToast } from "./useToast";
 
+const subscribeNothing = () => () => {};
+const noState = () => undefined;
+
+export function BudgetApplication(props: Parameters<typeof BudgetScenario>[0]) {
+  const lifecycle = props.runtime.lifecycle;
+  const state = useSyncExternalStore(lifecycle?.subscribe ?? subscribeNothing, lifecycle?.getState ?? noState);
+  useEffect(() => {
+    if (state?.destination) navigateHash(state.destination, true);
+  }, [state?.generation, state?.destination]);
+  if (state?.status === "loading" || state?.status === "error") return (
+    <main className="app-shell"><div className="screen empty-state">
+      {state.status === "loading" ? <p role="status">Загружаем бюджет…</p> : <>
+        <ErrorNotice>Не удалось загрузить бюджет. Попробуйте ещё раз.</ErrorNotice>
+        <Button onClick={() => void lifecycle?.retry()}>Попробовать снова</Button>
+      </>}
+    </div></main>
+  );
+  const route = state && !props.runtime.snapshot.session
+    ? (["/welcome", "/login"].includes(props.route) ? props.route : state.message ? "/login" : "/welcome")
+    : props.route;
+  return <BudgetScenario key={state?.generation} {...props} route={route} />;
+}
+
 /** Composes scenarios and screens. Storage is supplied by the root. */
-export function BudgetApplication({
+function BudgetScenario({
   runtime,
   route: externalRoute,
   scene,
@@ -35,7 +58,12 @@ export function BudgetApplication({
   scene?: SceneState;
   previewName?: string;
 }) {
-  const { toast, notify } = useToast();
+  const generation = runtime.lifecycle?.getState().generation;
+  const isCurrent = () => !runtime.lifecycle || runtime.lifecycle.getState().generation === generation;
+  const { toast, notify: showToast } = useToast();
+  const notify = useCallback((message: string) => {
+    if (!runtime.lifecycle || runtime.lifecycle.getState().generation === generation) showToast(message);
+  }, [runtime, generation, showToast]);
   const { snapshot, setSnapshot } = useBudgetData(runtime, notify);
   const [localRoute, setLocalRoute] = useState(scene?.route ?? "/");
   const route = scene ? localRoute : externalRoute;
@@ -43,7 +71,7 @@ export function BudgetApplication({
   const [highlighted, setHighlighted] = useState("");
   const closeModal = () => { if (!access.isBusy()) setModal(null); };
   const navigate = (path: string, replace = false) => {
-    if (editor.isSending() || access.isBusy()) return;
+    if (!isCurrent() || editor.isSending() || access.isBusy()) return;
     editor.clearError();
     access.clearError();
     closeModal();
@@ -69,6 +97,7 @@ export function BudgetApplication({
     initialConflict: scene?.conflict,
     initialError: scene?.saveError,
     onSaved: ({ snapshot, expense }) => {
+      if (!isCurrent()) return;
       justSaved.current = true;
       setSnapshot(snapshot);
       setHighlighted(expense.id);
@@ -226,6 +255,7 @@ export function BudgetApplication({
       tabIndex={-1}
     >
       {scene && <PreviewBar name={previewName ?? "Пример"} />}
+      {runtime.lifecycle?.getState().message && <ErrorNotice>{runtime.lifecycle.getState().message}</ErrorNotice>}
       {runtime.issue && (
         <div className="storage-warning" role="status">
           {runtime.issue}

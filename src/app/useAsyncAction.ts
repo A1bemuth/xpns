@@ -24,7 +24,7 @@ export function useAsyncAction() {
         const result = await operation();
         if (mounted.current) success(result);
       } catch (error) {
-        if (mounted.current) failure(error);
+        if (mounted.current && !(error instanceof Error && error.name === "StaleSessionError")) failure(error);
       } finally {
         pending.current = false;
         if (mounted.current) setBusy(false);

@@ -8,11 +8,13 @@ export function useBudgetData(
 ) {
   const [snapshot, setSnapshot] = useState(runtime.snapshot);
   const revision = useRef(0);
+  const generation = runtime.lifecycle?.getState().generation;
   const accept = useCallback((next: Snapshot) => {
+    if (runtime.lifecycle && runtime.lifecycle.getState().generation !== generation) return;
     // A read started before a successful write must not roll that write back.
     revision.current += 1;
     setSnapshot(next);
-  }, []);
+  }, [runtime, generation]);
   useEffect(() => {
     let active = true;
     const unsubscribe = runtime.repository.subscribe(() => {

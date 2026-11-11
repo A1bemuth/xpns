@@ -4,12 +4,12 @@ import type { BudgetRuntime, RuntimeFactory } from "./app/runtime";
 import { useRoute } from "./app/useRoute";
 import { catalogGroups, previewRoutes } from "./catalog";
 import { Button, ErrorNotice } from "./components";
-import { createDemoRuntime } from "./demo/createDemoRuntime";
+import { createServerRuntime } from "./server/createServerRuntime";
 import { createPreview } from "./demo/previewState";
 import { Catalogue } from "./screens/Catalogue";
 
 export default function App({
-  createRuntime = createDemoRuntime,
+  createRuntime = createServerRuntime,
 }: {
   createRuntime?: RuntimeFactory;
 }) {
@@ -60,11 +60,14 @@ function ApplicationLoader({
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
+    let owned: BudgetRuntime | undefined;
     setFailed(false);
     setRuntime(undefined);
     void createRuntime().then(
       (value) => {
+        owned = value;
         if (active) setRuntime(value);
+        else value.lifecycle?.dispose();
       },
       () => {
         if (active) setFailed(true);
@@ -72,6 +75,7 @@ function ApplicationLoader({
     );
     return () => {
       active = false;
+      owned?.lifecycle?.dispose();
     };
   }, [createRuntime, attempt]);
   if (runtime) return <BudgetApplication runtime={runtime} route={route} />;

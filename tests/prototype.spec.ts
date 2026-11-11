@@ -3,6 +3,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { catalogGroups } from "../src/catalog";
 import { previousThursday, today } from "../src/model";
 
+test.beforeEach(async ({ page }) => {
+  await page.context().route("**/src/main.tsx*", route => route.fulfill({
+    contentType: "application/javascript", body: 'import "/tests/fixtures/demo.tsx";',
+  }));
+});
+
 async function createGroup(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
