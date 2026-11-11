@@ -1,3 +1,4 @@
+import { HttpError } from "../../src/api/httpClient";
 /** Only loaded by Playwright's main.tsx interception, never imported by the app. */
 import { createRoot } from "react-dom/client";
 import App from "../../src/App";
@@ -33,9 +34,27 @@ let pendingRead: ReturnType<typeof deferred<Snapshot>> | undefined;
 let staleSnapshot: Snapshot;
 const listeners = new Set<() => void>();
 let saveCalls = 0;
+let savedKey: string | undefined;
+const calls: { draft: Draft; original?: Expense; operationId?: string }[] = [];
+const operations = new Map<string, SaveResult>();
+function commit(): SaveResult {
+  if (savedKey && operations.has(savedKey)) return operations.get(savedKey)!;
+  const expense: Expense = {
+    ...savedDraft, amount: Number(savedDraft.amount),
+    id: savedOriginal?.id ?? `async-expense-${operations.size}`,
+    version: (savedOriginal?.version ?? 0) + 1,
+    createdAt: savedOriginal?.createdAt ?? new Date().toISOString(),
+  };
+  snapshot = { ...snapshot, expenses: [...snapshot.expenses.filter(e => e.id !== expense.id), expense] };
+  const result = { snapshot, expense };
+  if (savedKey) operations.set(savedKey, result);
+  return result;
+}
 const repository: BudgetRepository = {
   read: () => pendingRead?.promise ?? Promise.resolve(snapshot),
-  save: (draft, original) => {
+  save: (draft, original, options) => {
+    savedKey = options?.operationId;
+    calls.push({ draft: { ...draft }, original, operationId: savedKey });
     saveCalls++;
     savedDraft = { ...draft };
     savedOriginal = original;
@@ -79,22 +98,15 @@ const controls = {
         version: savedOriginal!.version + 1,
       }),
     ),
-  save: () => {
-    const expense: Expense = {
-      ...savedDraft,
-      amount: Number(savedDraft.amount),
-      id: savedOriginal?.id ?? "async-expense",
-      version: (savedOriginal?.version ?? 0) + 1,
-      createdAt: savedOriginal?.createdAt ?? new Date().toISOString(),
-    };
-    snapshot = {
-      ...snapshot,
-      expenses: [
-        ...snapshot.expenses.filter((e) => e.id !== expense.id),
-        expense,
-      ],
-    };
-    pendingSave.resolve({ snapshot, expense });
+  loseResponse: () => { commit(); pendingSave.reject(new HttpError("unavailable")); },
+  rejectSave: (status: number) => pendingSave.reject(new HttpError(
+    status === 409 ? "conflict" : "request_failed", status, { error: "operation_conflict" })),
+  invalidResponse: () => pendingSave.reject(new HttpError("invalid_response", 201)),
+  save: () => pendingSave.resolve(commit()),
+  refreshFailure: () => {
+    const result = commit();
+    snapshot = { ...snapshot, expenses: snapshot.expenses.filter(e => e.id !== result.expense.id) };
+    pendingSave.resolve({ ...result, snapshot, refreshError: new HttpError("unavailable") });
   },
   beginStaleRead: () => {
     staleSnapshot = snapshot;
@@ -114,7 +126,7 @@ const controls = {
     };
     listeners.forEach((listener) => listener());
   },
-  stats: () => ({ saveCalls, subscribers: listeners.size }),
+  stats: () => ({ saveCalls, calls, expenses: snapshot.expenses, subscribers: listeners.size }),
 };
 declare global {
   interface Window {

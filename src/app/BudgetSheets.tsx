@@ -64,17 +64,21 @@ export function BudgetSheets({
         />
       )}
       {modal === "category-edit" && (
-        <CategoryGrid
-          value={editor.draft.category}
-          onChange={(category) => finish(() => editor.patchDraft({ category }))}
-        />
+        <fieldset className="control-group" disabled={editor.fieldsLocked}>
+          <CategoryGrid
+            value={editor.draft.category}
+            onChange={(category) => finish(() => editor.patchDraft({ category }))}
+          />
+        </fieldset>
       )}
       {modal === "date-edit" && (
         <>
-          <DatePicker
-            value={editor.draft.date}
-            onChange={(date) => editor.patchDraft({ date })}
-          />
+          <fieldset className="control-group" disabled={editor.fieldsLocked}>
+            <DatePicker
+              value={editor.draft.date}
+              onChange={(date) => editor.patchDraft({ date })}
+            />
+          </fieldset>
           <Button disabled={!isValidDate(editor.draft.date)} onClick={close}>
             Готово
           </Button>
@@ -83,11 +87,12 @@ export function BudgetSheets({
       {modal === "discard" && (
         <>
           <p className="sheet-description">
-            Вы уже заполнили часть полей. Если закрыть форму, эти изменения не
-            сохранятся.
+            {editor.awaitingRetry
+              ? "Расход уже мог сохраниться. Отказ от черновика не удаляет его из бюджета."
+              : "Вы уже заполнили часть полей. Если закрыть форму, эти изменения не сохранятся."}
           </p>
           <Button onClick={close}>Продолжить заполнение</Button>
-          <Button subtle onClick={editor.discard}>
+          <Button subtle disabled={editor.busy} onClick={editor.discard}>
             Закрыть без сохранения
           </Button>
         </>

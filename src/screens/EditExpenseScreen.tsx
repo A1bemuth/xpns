@@ -21,6 +21,9 @@ type Props = {
   draft: Draft;
   error: string;
   busy: boolean;
+  fieldsLocked: boolean;
+  awaitingRetry: boolean;
+  operationConflict: boolean;
   conflict: ConflictError | null;
   closeDraft: () => void;
   patchDraft: (patch: Partial<Draft>) => void;
@@ -33,6 +36,9 @@ export function EditExpenseScreen({
   draft,
   error,
   busy,
+  fieldsLocked,
+  awaitingRetry,
+  operationConflict,
   conflict,
   closeDraft,
   patchDraft,
@@ -55,7 +61,7 @@ export function EditExpenseScreen({
       <h1>
         Уточним детали<span className="accent-dot">.</span>
       </h1>
-      <div className="edit-fields">
+      <fieldset className="edit-fields control-group" disabled={fieldsLocked}>
         <label className="field-label" htmlFor="edit-amount">
           Сумма, ₫
         </label>
@@ -99,7 +105,7 @@ export function EditExpenseScreen({
           </span>
           <ChevronRight size={20} />
         </button>
-      </div>
+      </fieldset>
       {conflict && (
         <div className="conflict-box" role="alert">
           <h2>Расход уже изменился</h2>
@@ -127,11 +133,11 @@ export function EditExpenseScreen({
       <BottomActions>
         {error && <ErrorNotice>{error}</ErrorNotice>}
         <Button
-          disabled={!!conflict || !!validateDraft(draft)}
+          disabled={operationConflict || !!conflict || !!validateDraft(draft)}
           busy={busy}
           onClick={() => void save()}
         >
-          {busy ? "Сохраняем…" : "Сохранить изменения"}
+          {busy ? "Сохраняем…" : awaitingRetry ? "Попробовать снова" : "Сохранить изменения"}
           {!busy && <Check size={20} />}
         </Button>
       </BottomActions>

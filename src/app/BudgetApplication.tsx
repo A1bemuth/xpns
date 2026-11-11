@@ -43,6 +43,7 @@ export function BudgetApplication({
   const [highlighted, setHighlighted] = useState("");
   const closeModal = () => setModal(null);
   const navigate = (path: string, replace = false) => {
+    if (editor.isSending()) return;
     editor.clearError();
     access.clearError();
     closeModal();
@@ -182,7 +183,6 @@ export function BudgetApplication({
       return (
         <EditExpenseScreen
           {...editor}
-          closeDraft={() => setModal("discard")}
           openCategory={() => setModal("category-edit")}
           openDate={() => setModal("date-edit")}
         />
@@ -223,7 +223,9 @@ export function BudgetApplication({
           {runtime.issue}
         </div>
       )}
-      {renderScreen()}
+      <fieldset className="control-group" disabled={editor.busy}>
+        {renderScreen()}
+      </fieldset>
       {toast && (
         <div className="toast" role="status">
           <CircleCheck size={20} />

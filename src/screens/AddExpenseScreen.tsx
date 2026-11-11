@@ -23,6 +23,9 @@ type Props = {
   draft: Draft;
   error: string;
   busy: boolean;
+  fieldsLocked: boolean;
+  awaitingRetry: boolean;
+  operationConflict: boolean;
   navigate: (path: string) => void;
   closeDraft: () => void;
   patchDraft: (patch: Partial<Draft>) => void;
@@ -33,6 +36,9 @@ export function AddExpenseScreen({
   draft,
   error,
   busy,
+  fieldsLocked,
+  awaitingRetry,
+  operationConflict,
   navigate,
   closeDraft,
   patchDraft,
@@ -70,6 +76,7 @@ export function AddExpenseScreen({
           }
         </p>
       </div>
+      {awaitingRetry && addStep !== 3 && <ErrorNotice>{error}</ErrorNotice>}
       {addStep === 0 && (
         <>
           <div className="amount-display">
@@ -105,6 +112,7 @@ export function AddExpenseScreen({
             ].map((key) => (
               <button
                 key={key}
+                disabled={fieldsLocked}
                 aria-label={
                   key === "backspace" ? "Удалить последнюю цифру" : key
                 }
@@ -135,6 +143,7 @@ export function AddExpenseScreen({
               Описание <span>необязательно</span>
             </label>
             <textarea
+              disabled={fieldsLocked}
               id="description"
               placeholder="Например, кофе вдвоём"
               maxLength={140}
@@ -154,6 +163,7 @@ export function AddExpenseScreen({
             <NextButton onClick={() => navigate("/add/category")} />
             <Button
               subtle
+              disabled={fieldsLocked}
               onClick={() => {
                 patchDraft({ description: "" });
                 navigate("/add/category");
@@ -166,16 +176,20 @@ export function AddExpenseScreen({
       )}
       {addStep === 2 && (
         <>
-          <CategoryGrid
-            value={draft.category}
-            onChange={(category) => {
-              patchDraft({ category });
-              navigate("/add/date");
-            }}
-          />
+          <fieldset className="control-group" disabled={fieldsLocked}>
+            <CategoryGrid
+              value={draft.category}
+              onChange={(category) => {
+                patchDraft({ category });
+                navigate("/add/date");
+              }}
+            />
+          </fieldset>
           <BottomActions>
+            {fieldsLocked && <NextButton onClick={() => navigate("/add/date")} />}
             <Button
               subtle
+              disabled={fieldsLocked}
               onClick={() => {
                 patchDraft({ category: "other" });
                 navigate("/add/date");
@@ -188,10 +202,12 @@ export function AddExpenseScreen({
       )}
       {addStep === 3 && (
         <>
-          <DatePicker
-            value={draft.date}
-            onChange={(date) => patchDraft({ date })}
-          />
+          <fieldset className="control-group" disabled={fieldsLocked}>
+            <DatePicker
+              value={draft.date}
+              onChange={(date) => patchDraft({ date })}
+            />
+          </fieldset>
           <div className="expense-preview">
             <span className="category-badge">
               <CategoryIcon category={draft.category} size={28} />
@@ -209,7 +225,7 @@ export function AddExpenseScreen({
             <Button
               onClick={() => void save()}
               busy={busy}
-              disabled={!isValidDate(draft.date) || !Number(draft.amount)}
+              disabled={operationConflict || !isValidDate(draft.date) || !Number(draft.amount)}
             >
               {busy
                 ? "Сохраняем…"
