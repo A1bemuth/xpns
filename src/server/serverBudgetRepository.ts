@@ -31,6 +31,8 @@ function savedExpense(payload: unknown, id?: string): Expense {
 /** In-memory API adapter. Request retries and refresh scheduling belong to callers. */
 export class ServerBudgetRepository implements BudgetRepository {
   private memory: Snapshot;
+  private readSequence = 0;
+  private writeRevision = 0;
 
   constructor(private readonly client: HttpClient, initial: Snapshot) {
     this.memory = initial;
@@ -41,12 +43,15 @@ export class ServerBudgetRepository implements BudgetRepository {
   }
 
   async read(): Promise<Snapshot> {
+    const sequence = ++this.readSequence;
+    const revision = this.writeRevision;
     const payload = await this.client.request("/api/expenses");
     if (!object(payload) || !Array.isArray(payload.expenses)) throw new HttpError("invalid_response");
     const expenses = payload.expenses.map(expense);
     if (new Set(expenses.map((item) => item.id)).size !== expenses.length)
       throw new HttpError("invalid_response");
-    this.memory = { ...this.memory, expenses };
+    if (sequence === this.readSequence && revision === this.writeRevision)
+      this.memory = { ...this.memory, expenses };
     return this.memory;
   }
 
@@ -73,6 +78,7 @@ export class ServerBudgetRepository implements BudgetRepository {
     };
     if (original) {
       const saved = savedExpense(await this.change(original, "PUT", { ...fields, version: original.version }), original.id);
+      this.writeRevision++;
       this.memory = {
         ...this.memory,
         expenses: this.memory.expenses.some((item) => item.id === saved.id)
@@ -86,6 +92,7 @@ export class ServerBudgetRepository implements BudgetRepository {
     const saved = savedExpense(await this.client.request("/api/expenses", {
       method: "POST", body: { ...fields, operationId: options.operationId },
     }));
+    this.writeRevision++;
     // A replayed POST confirms the operation, not the expense's current existence.
     try {
       return { snapshot: await this.read(), expense: saved };
@@ -98,6 +105,7 @@ export class ServerBudgetRepository implements BudgetRepository {
   async remove(original: Expense): Promise<Snapshot> {
     const payload = await this.change(original, "DELETE", { version: original.version });
     if (!object(payload) || payload.deleted !== true) throw new HttpError("invalid_response");
+    this.writeRevision++;
     this.memory = { ...this.memory, expenses: this.memory.expenses.filter((item) => item.id !== original.id) };
     return this.memory;
   }

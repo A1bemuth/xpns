@@ -17,6 +17,8 @@ export function HistoryScreen({
   filters,
   highlighted,
   loading,
+  refresh,
+  refreshing,
   navigate,
   openPeriod,
   openCategory,
@@ -29,6 +31,8 @@ export function HistoryScreen({
   filters: Filters;
   highlighted: string;
   loading: boolean;
+  refresh: () => Promise<void>;
+  refreshing: boolean;
   navigate: (path: string) => void;
   openPeriod: () => void;
   openCategory: () => void;
@@ -66,6 +70,11 @@ export function HistoryScreen({
             : categoryName(filters.category)}
         </button>
       </div>
+      {mode === "server" && (
+        <Button secondary disabled={refreshing} onClick={() => void refresh()}>
+          {refreshing ? "Обновляем…" : "Обновить"}
+        </Button>
+      )}
       {loading ? (
         <div
           className="loading-list"

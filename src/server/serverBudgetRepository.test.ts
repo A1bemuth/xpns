@@ -152,3 +152,53 @@ it.each([401, 429, 503, 200])("keeps last successful read when POST refresh fail
   expect(saved.expense).toEqual(first);
   expect(saved.refreshError).toBeInstanceOf(HttpError);
 });
+
+function delayedResponse() {
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+it.each(["PUT", "DELETE", "POST"] as const)("late GET cannot roll back confirmed %s or poison a later failed POST refresh", async method => {
+  const { repo, fetcher } = setup();
+  const delayed = delayedResponse();
+  fetcher.mockReturnValueOnce(delayed.promise);
+  const reading = repo.read();
+  const updated = { ...first, description: "Updated", version: 2 };
+  const expenses = method === "DELETE" ? [] : [updated];
+  fetcher.mockResolvedValueOnce(json(method === "DELETE" ? { deleted: true } : { expense: updated }));
+  if (method === "POST") fetcher.mockResolvedValueOnce(json({ expenses }));
+  if (method === "DELETE") await repo.remove(first);
+  else await repo.save(draft, method === "PUT" ? first : undefined, options);
+  delayed.resolve(json({ expenses: [first] }));
+  expect((await reading).expenses).toEqual(expenses);
+  fetcher.mockResolvedValueOnce(json({ expense: first })).mockRejectedValueOnce(new Error("offline"));
+  const replay = await repo.save(draft, undefined, options);
+  expect(replay.snapshot.expenses).toEqual(expenses);
+  expect(replay.refreshError).toBeInstanceOf(HttpError);
+});
+
+it("keeps the newest read when responses arrive in reverse order", async () => {
+  const { repo, fetcher } = setup();
+  const delayed = delayedResponse();
+  fetcher.mockReturnValueOnce(delayed.promise).mockResolvedValueOnce(json({ expenses: [] }));
+  const old = repo.read();
+  await repo.read();
+  delayed.resolve(json({ expenses: [first] }));
+  expect((await old).expenses).toEqual([]);
+  fetcher.mockResolvedValueOnce(json({ expense: first })).mockRejectedValueOnce(new Error("offline"));
+  expect((await repo.save(draft, undefined, options)).snapshot.expenses).toEqual([]);
+});
+
+it("POST starts a fresh GET even while a pre-write GET is pending", async () => {
+  const { repo, fetcher } = setup({ ...initial, expenses: [] });
+  const delayed = delayedResponse();
+  fetcher.mockReturnValueOnce(delayed.promise)
+    .mockResolvedValueOnce(json({ expense: first }))
+    .mockResolvedValueOnce(json({ expenses: [first] }));
+  const old = repo.read();
+  expect((await repo.save(draft, undefined, options)).snapshot.expenses).toEqual([first]);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  delayed.resolve(json({ expenses: [] }));
+  expect((await old).expenses).toEqual([first]);
+});

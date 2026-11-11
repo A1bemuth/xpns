@@ -64,7 +64,7 @@ function BudgetScenario({
   const notify = useCallback((message: string) => {
     if (!runtime.lifecycle || runtime.lifecycle.getState().generation === generation) showToast(message);
   }, [runtime, generation, showToast]);
-  const { snapshot, setSnapshot } = useBudgetData(runtime, notify);
+  const { snapshot, setSnapshot, refresh, refreshing } = useBudgetData(runtime, notify);
   const [localRoute, setLocalRoute] = useState(scene?.route ?? "/");
   const route = scene ? localRoute : externalRoute;
   const [modal, setModal] = useState<Modal>(scene?.modal ?? null);
@@ -182,6 +182,8 @@ function BudgetScenario({
           allEmpty={!snapshot.expenses.length}
           highlighted={highlighted}
           loading={!!scene?.loading}
+          refresh={refresh}
+          refreshing={refreshing}
           navigate={navigate}
           openPeriod={openPeriod}
           openCategory={() => setModal("category-filter")}
