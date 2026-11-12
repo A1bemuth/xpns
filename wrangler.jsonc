@@ -1,20 +1,28 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "xpns",
-  "main": "worker/index.ts",
-  "compatibility_date": "2026-11-08",
-  "assets": {
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api", "/api/*"]
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "xpns-local",
-      // Local-only placeholder. Replace with a real D1 ID before deployment.
-      "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations",
-      "remote": false
-    }
-  ]
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "xpns",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-11-08",
+	"assets": {
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/api",
+			"/api/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "xpns-local",
+			// Local-only placeholder. Replace with a real D1 ID before deployment.
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations",
+			"remote": false
+		},
+		{
+			"binding": "xpns_prod",
+			"database_name": "xpns-prod",
+			"database_id": "ce8b5198-a8c0-427f-8716-b111199f2b80"
+		}
+	]
 }

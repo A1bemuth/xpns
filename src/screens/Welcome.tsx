@@ -12,9 +12,9 @@ export function Welcome({ navigate, mode, createGroup, busy, error }: {
     <div className="screen welcome-screen">
       <header className="brand-header">
         <span className="wordmark">
-          вместе<span>.</span>
+          xpns
         </span>
-        <span className="eyebrow">СЕМЕЙНЫЙ БЮДЖЕТ</span>
+        <span className="eyebrow">ГРУППОВОЙ БЮДЖЕТ</span>
       </header>
       <div className="welcome-main">
         <div className="welcome-art" aria-hidden="true">
@@ -44,15 +44,15 @@ export function Welcome({ navigate, mode, createGroup, busy, error }: {
             />
           </svg>
         </div>
-        <p className="eyebrow">ОДНА СЕМЬЯ. ОБЩАЯ ЖИЗНЬ.</p>
+        <p className="eyebrow">УЧЁТ ОБЩИХ РАСХОДОВ</p>
         <h1>
-          Большие планы.
+          Расходы и итоги.
           <br />
-          Простые расходы.
+          В одном месте.
         </h1>
         <p className="intro">
-          Замечайте, на что уходят деньги.
-          <br />И оставляйте больше для важного.
+          Записывайте расходы группы.
+          <br />Сравнивайте итоги по периодам и категориям.
         </p>
       </div>
       <BottomActions>

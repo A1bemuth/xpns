@@ -126,7 +126,7 @@ test("demo welcome and group never offer installation", async ({ page }) => {
   await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
   await page.getByRole("button", { name: "Перейти в бюджет" }).click();
   await page.goto("/#/group");
-  await expect(page.getByRole("heading", { name: "Наша группа." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Группа." })).toBeVisible();
   await expect(button(page)).toHaveCount(0);
 });
 

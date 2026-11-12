@@ -42,13 +42,13 @@ export function GroupScreen({
           <UsersRound size={40} strokeWidth={1.4} />
         </span>
         <h1>
-          Наша группа<span className="accent-dot">.</span>
+          Группа<span className="accent-dot">.</span>
         </h1>
-        <p className="intro">Общий бюджет. Общие маленькие радости.</p>
+        <p className="intro">Доступ к бюджету и настройки группы.</p>
       </div>
       <div className="code-card group-code-card">
         <div>
-          <span className="eyebrow">КОД СЕМЬИ</span>
+          <span className="eyebrow">КОД ГРУППЫ</span>
           <strong className="group-code">{code ?? "Код недоступен"}</strong>
         </div>
         {code !== null && <IconButton label="Скопировать код группы" onClick={copyCode}>
@@ -91,7 +91,7 @@ export function GroupScreen({
       </div>
       {mode === "server" && <InstallButton />}
       <p className="group-footer">
-        вместе.<span>Чуть больше ясности каждый день.</span>
+        xpns<span>Учёт расходов. История и итоги.</span>
       </p>
       <a onClick={e => { if (busy) e.preventDefault(); }} aria-disabled={busy} className="catalog-link" href="#/catalog">
         Каталог экранов и состояний

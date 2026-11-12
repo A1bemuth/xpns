@@ -33,7 +33,7 @@ test("creation waits for confirmation, prevents duplicate submission, copies ful
   await create.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
   await expect.poll(() => posts).toBe(1);
   await expect(page.getByRole("button", { name: "Войти по коду" })).toBeDisabled();
-  await expect(page.getByText("Теперь вы", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("Группа создана", { exact: false })).toHaveCount(0);
   release();
   await expect(page.locator(".group-code")).toHaveText(code);
   await page.getByRole("button", { name: "Скопировать код", exact: true }).click();

@@ -68,10 +68,10 @@ export function AddExpenseScreen({
         <p className="intro">
           {
             [
-              "Большие и маленькие — все расходы важны.",
-              "Пара слов, чтобы вспомнить потом.",
-              "Так будет проще увидеть общую картину.",
-              "Последний штрих — и всё готово.",
+              "Введите сумму расхода.",
+              "Добавьте описание расхода.",
+              "Выберите категорию для группировки расходов.",
+              "Укажите дату расхода.",
             ][addStep]
           }
         </p>
@@ -145,7 +145,7 @@ export function AddExpenseScreen({
             <textarea
               disabled={fieldsLocked}
               id="description"
-              placeholder="Например, кофе вдвоём"
+              placeholder="Например, кофе"
               maxLength={140}
               rows={4}
               value={draft.description}

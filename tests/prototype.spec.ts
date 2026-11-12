@@ -183,7 +183,7 @@ test("filters, custom range validation, reset and empty state", async ({
   ).toBeDisabled();
   await page.getByLabel("По", { exact: true }).fill("2000-01-02");
   await page.getByRole("button", { name: "Показать расходы" }).click();
-  await expect(page.getByText("Здесь пока тихо")).toBeVisible();
+  await expect(page.getByText("Расходы не найдены")).toBeVisible();
   await page.getByRole("button", { name: "Сбросить фильтры" }).click();
   await expect(page.locator(".expense-row").first()).toBeVisible();
 });

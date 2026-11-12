@@ -18,10 +18,9 @@ export function BudgetHeader({
             <UsersRound size={21} strokeWidth={1.5} />
           </span>
           <span>
-            Наш бюджет<small>Всё важное — вместе</small>
+            xpns<small>Учёт общих расходов</small>
           </span>
         </button>
-        <span className="demo-pill">демо</span>
       </header>
       <nav className="tabs" aria-label="Раздел бюджета">
         <button

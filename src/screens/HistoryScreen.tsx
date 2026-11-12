@@ -110,7 +110,7 @@ export function HistoryScreen({
               </div>
             </section>
           ))}
-          <p className="history-footnote">Маленькие записи. Ясная картина.</p>
+          <p className="history-footnote">История расходов за выбранный период.</p>
         </div>
       ) : (
         <div className="empty-state">
@@ -119,7 +119,7 @@ export function HistoryScreen({
           ) : (
             <SlidersHorizontal size={40} strokeWidth={1.3} />
           )}
-          <h2>{allEmpty ? "Начнём с малого" : "Здесь пока тихо"}</h2>
+          <h2>{allEmpty ? "Расходов пока нет" : "Расходы не найдены"}</h2>
           <p>
             {allEmpty
               ? mode === "server" ? "В группе пока нет расходов. Добавьте первый общий расход." : "Кофе, продукты или поездка домой — добавьте свой первый расход."

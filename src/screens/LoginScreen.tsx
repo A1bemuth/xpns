@@ -27,7 +27,7 @@ export function LoginScreen({
     <div className="screen">
       <PageHeader back={() => navigate("/welcome")} />
       <div className="form-intro">
-        <span className="eyebrow">СНОВА ВМЕСТЕ</span>
+        <span className="eyebrow">ВХОД В xpns</span>
         <h1>
           Один код.
           <br />

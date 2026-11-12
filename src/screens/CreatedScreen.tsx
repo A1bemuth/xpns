@@ -27,18 +27,18 @@ export function CreatedScreen({
         <span className="large-icon">
           <UsersRound size={44} strokeWidth={1.3} />
         </span>
-        <p className="eyebrow">НАЧАЛО ЧЕГО-ТО ОБЩЕГО</p>
+        <p className="eyebrow">xpns</p>
         <h1>
-          Теперь вы
+          Группа
           <br />
-          вместе<span className="accent-dot">.</span>
+          создана<span className="accent-dot">.</span>
         </h1>
         <p className="intro">
-          У вашей группы есть свой бюджет.
-          <br />И код, с которого всё начинается.
+          Можно добавлять расходы.
+          <br />Для доступа к группе используйте код.
         </p>
         <div className="code-card">
-          <span className="eyebrow">КОД СЕМЬИ</span>
+          <span className="eyebrow">КОД ГРУППЫ</span>
           <strong className="group-code">{code ?? "Код недоступен"}</strong>
           <Button secondary onClick={copyCode} disabled={code === null}>
             <Copy size={18} /> Скопировать код

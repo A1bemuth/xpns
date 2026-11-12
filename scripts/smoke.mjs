@@ -64,7 +64,7 @@ try {
     const manifest = await response.json();
     ok(manifest.id === "/" && manifest.start_url === "/" && manifest.scope === "/"
       && manifest.display === "standalone" && manifest.lang === "ru"
-      && manifest.name === "Вместе — групповой бюджет" && manifest.short_name === "Вместе");
+      && manifest.name === "xpns — групповой бюджет" && manifest.short_name === "xpns");
     const icons = [
       ["/icons/icon-192.png", 192], ["/icons/icon-512.png", 512],
       ["/icons/maskable-512.png", 512], ["/icons/apple-touch-icon.png", 180],
