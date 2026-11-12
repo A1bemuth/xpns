@@ -18,6 +18,7 @@
     "test:auth": "node --test tests/auth.test.mjs",
     "build:cloud": "npm run cf-typegen && tsc -b tsconfig.json tsconfig.worker.json && vite build --mode cloud",
     "deploy:dry-run": "wrangler deploy --dry-run --config dist/worker/wrangler.json",
+    "deploy-cloud": "wrangler d1 migrations apply DB --remote --config wrangler.cloud.jsonc && npm run build:cloud && npm run deploy:dry-run && wrangler deploy --config dist/worker/wrangler.json",
     "test:smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
