@@ -56,6 +56,27 @@ try {
     const health = await (await api(a, "GET", "/api/health")).json();
     ok(health.status === "ok" && health.database === "ok");
   });
+  await check("PWA manifest and icons", async () => {
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/icons/apple-touch-icon.png");
+    const response = await api(a, "GET", "/manifest.webmanifest");
+    ok(response.headers()["content-type"].includes("manifest+json"));
+    const manifest = await response.json();
+    ok(manifest.id === "/" && manifest.start_url === "/" && manifest.scope === "/"
+      && manifest.display === "standalone" && manifest.lang === "ru"
+      && manifest.name === "Вместе — групповой бюджет" && manifest.short_name === "Вместе");
+    const icons = [
+      ["/icons/icon-192.png", 192], ["/icons/icon-512.png", 512],
+      ["/icons/maskable-512.png", 512], ["/icons/apple-touch-icon.png", 180],
+    ];
+    for (const [path, size] of icons) {
+      const icon = await api(a, "GET", path);
+      ok(icon.headers()["content-type"].includes("image/png"));
+      const png = await icon.body();
+      ok(png.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
+        && png.readUInt32BE(16) === size && png.readUInt32BE(20) === size);
+    }
+  });
   let code;
   await check("create group and secure cookie", async () => {
     // Exactly one click; an uncertain response ends the scenario, never repeats creation.

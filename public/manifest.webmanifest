@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "lang": "ru",
+  "name": "Вместе — групповой бюджет",
+  "short_name": "Вместе",
+  "description": "Общий бюджет, история расходов и итоги вашей группы.",
+  "theme_color": "#f2f3f2",
+  "background_color": "#f2f3f2",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

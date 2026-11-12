@@ -1,3 +1,4 @@
+import { InstallButton } from "../features/install/InstallButton";
 import { CodeAdvice } from "../features/access/CodeAdvice";
 import {
   Coins,
@@ -88,6 +89,7 @@ export function GroupScreen({
           onClick={logout}
         />
       </div>
+      {mode === "server" && <InstallButton />}
       <p className="group-footer">
         вместе.<span>Чуть больше ясности каждый день.</span>
       </p>
