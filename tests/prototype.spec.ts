@@ -44,7 +44,7 @@ test("group creation, four steps, return keeps fields, previous Thursday, highli
   await expect(page.getByLabel("Описание", { exact: false })).toHaveValue(
     "Групповой пикник",
   );
-  await page.getByRole("button", { name: "Далее" }).click();
+  await page.getByLabel("Описание", { exact: false }).press("Enter");
   await page.getByRole("button", { name: "Развлечения", exact: true }).click();
   await page
     .getByRole("button", { name: "Прошлая неделя", exact: true })

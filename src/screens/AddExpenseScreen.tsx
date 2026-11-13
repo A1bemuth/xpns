@@ -138,23 +138,31 @@ export function AddExpenseScreen({
       )}
       {addStep === 1 && (
         <>
-          <div className="description-field">
+          <form
+            className="description-field"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!fieldsLocked) navigate("/add/category");
+            }}
+          >
             <label className="field-label" htmlFor="description">
               Описание <span>необязательно</span>
             </label>
-            <textarea
+            <input
+              className="text-input"
+              type="text"
+              enterKeyHint="next"
               disabled={fieldsLocked}
               id="description"
               placeholder="Например, кофе"
               maxLength={140}
-              rows={4}
               value={draft.description}
               onChange={(e) => patchDraft({ description: e.target.value })}
             />
             <span className="character-count">
               {draft.description.length} / 140
             </span>
-          </div>
+          </form>
           <div className="small-recap">
             <span>Вы потратили</span>
             <strong>{money(Number(draft.amount))} ₫</strong>

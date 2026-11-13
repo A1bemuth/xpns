@@ -805,9 +805,8 @@ textarea {
 .description-field {
   margin-top: 38px;
 }
-.description-field textarea {
+.description-field .text-input {
   padding: 20px;
-  min-height: 160px;
 }
 .character-count {
   display: block;
