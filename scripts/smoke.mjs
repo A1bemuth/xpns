@@ -17,6 +17,10 @@ if (process.env.SMOKE_LOCAL_TLS === "1" && !local) {
   console.error("TLS configuration: FAIL");
   process.exit(1);
 }
+if (!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(process.env.XPNS_INVITATION_CODE ?? "")) {
+  console.error("Set XPNS_INVITATION_CODE to an unused invitation (will be consumed).");
+  process.exit(1);
+}
 let browser;
 const contexts = [];
 let stage = "browser";
@@ -80,6 +84,7 @@ try {
   let code;
   await check("create group and secure cookie", async () => {
     // Exactly one click; an uncertain response ends the scenario, never repeats creation.
+    await page.getByLabel("Пригласительный код", { exact: true }).fill(process.env.XPNS_INVITATION_CODE);
     await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
     stage = "created code";
     await expect(page.locator(".group-code")).toHaveText(/^XPNS-(?:[0-9A-F]{4}-){7}[0-9A-F]{4}$/);

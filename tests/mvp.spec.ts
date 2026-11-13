@@ -1,3 +1,4 @@
+import { newInvitation } from "./e2e/new-invitation";
 import { test as base, expect, type Page } from "@playwright/test";
 import { today } from "../src/model";
 import { expireSession } from "./e2e/expire-session";
@@ -14,7 +15,10 @@ const test = base.extend<{ second: Page; third: Page }>({
   },
 });
 async function create(page: Page, origin: string) {
+  // Each independent registration models a different visitor at the local edge.
+  await page.context().setExtraHTTPHeaders({ "CF-Connecting-IP": "2001:db8:" + crypto.randomUUID().replace(/-/g, "").match(/.{4}/g)!.slice(0, 6).join(":") });
   await page.goto(origin);
+  await page.getByLabel("Пригласительный код", { exact: true }).fill(await newInvitation());
   await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
   await expect(page.locator(".group-code")).toHaveText(/^XPNS-(?:[0-9A-F]{4}-){7}[0-9A-F]{4}$/);
   const code = (await page.locator(".group-code").innerText()).trim();

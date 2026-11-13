@@ -34,11 +34,11 @@ function sessionToken(request: Request) {
   return /^[0-9a-f]{64}$/.test(token) ? token : null;
 }
 
-async function limitLogin(request: Request, db: D1Database) {
+async function limitLogin(request: Request, db: D1Database, kind = "login-source") {
   const now = Date.now();
   // Cloudflare supplies this header at the edge. Without it, all local clients
   // share one bucket. Never trust X-Forwarded-For or a client-supplied bucket ID.
-  const key = await hash("login-source", request.headers.get("CF-Connecting-IP") ?? "local-shared");
+  const key = await hash(kind, request.headers.get("CF-Connecting-IP") ?? "local-shared");
   const results = await db.batch([
     db.prepare("DELETE FROM login_rate_limits WHERE expires_at <= ?").bind(now),
     db.prepare(`INSERT INTO login_rate_limits (key_hash, attempts, expires_at)
@@ -64,20 +64,26 @@ async function newSession(db: D1Database, groupId: string, now: number) {
 }
 
 async function createGroup(request: Request, db: D1Database) {
+  await limitLogin(request, db, "registration-source");
   const input = await readObject(request);
-  if (Object.keys(input).length !== 0) throw new ApiError(400, "invalid_request");
+  if (Object.keys(input).length !== 1 || typeof input.invitationCode !== "string") throw new ApiError(400, "invalid_request");
+  const invitation = input.invitationCode.trim().toUpperCase();
+  if (!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(invitation)) throw new ApiError(400, "invalid_request");
   const now = Date.now();
   const id = crypto.randomUUID();
   const code = `XPNS-${randomSecret(16).toUpperCase().match(/.{4}/g)!.join("-")}`;
   const session = await newSession(db, id, now);
   // D1 batch is a transaction: a failed code/session insert rolls back the group.
   const results = await db.batch([
-    db.prepare(`INSERT INTO groups (id, created_at) VALUES (?, ?) RETURNING ${GROUP_FIELDS}`)
-      .bind(id, new Date(now).toISOString()),
-    db.prepare("INSERT INTO group_access_codes (group_id, code_hash, created_at) VALUES (?, ?, ?)")
-      .bind(id, await hash("access-code", code), now),
-    session.statement,
+    db.prepare(`INSERT INTO groups (id, created_at) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM invitations WHERE code = ? AND used_at IS NULL) RETURNING ${GROUP_FIELDS}`)
+      .bind(id, new Date(now).toISOString(), invitation),
+    db.prepare("INSERT INTO group_access_codes (group_id, code_hash, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM groups WHERE id = ?)")
+      .bind(id, await hash("access-code", code), now, id),
+    db.prepare("INSERT INTO sessions (id, group_id, token_hash, created_at, expires_at) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM groups WHERE id = ?)")
+      .bind(crypto.randomUUID(), id, await hash("session", session.token), now, session.expiresAt, id),
+    db.prepare("UPDATE invitations SET used_at = ?, group_id = ? WHERE code = ? AND used_at IS NULL AND EXISTS (SELECT 1 FROM groups WHERE id = ?)").bind(now, id, invitation, id),
   ]);
+  if (!results[0].results.length) throw new ApiError(403, "invalid_invitation");
   return json({ group: results[0].results[0], code, session: { expiresAt: new Date(session.expiresAt).toISOString() } },
     201, { "Set-Cookie": cookie(request, session.token, session.expiresAt) });
 }

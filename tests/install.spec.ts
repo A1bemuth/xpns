@@ -1,3 +1,4 @@
+import { newInvitation } from "./e2e/new-invitation";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -106,6 +107,7 @@ for (const mode of ["display-mode", "ios"] as const) {
 
 test("group screen offers installation and hides it after appinstalled", async ({ page }) => {
   await page.goto("/");
+  await page.getByLabel("Пригласительный код", { exact: true }).fill(await newInvitation());
   await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
   await page.getByRole("button", { name: "Перейти в бюджет" }).click();
   await page.goto("/#/group");

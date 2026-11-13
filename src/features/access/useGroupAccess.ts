@@ -51,16 +51,16 @@ export function useGroupAccess({
     error instanceof HttpError && error.kind === "rate_limited"
       ? "Слишком много попыток. Подождите немного и попробуйте ещё раз."
       : "Не удалось связаться с сервером. Попробуйте ещё раз.";
-  const enter = (code?: string, path = "/history") => {
+  const enter = (code?: string, path = "/history", invitationCode?: string) => {
     if (pending.current) return;
     setError("");
     setLoginError("");
     perform(
-      () => access.enter(code),
+      () => invitationCode === undefined ? access.enter(code) : access.create(invitationCode),
       snapshot => { accept(snapshot); navigate(path); },
       error => {
         if (error instanceof InvalidCodeError) setLoginError(error.message);
-        else setError(mode === "server" ? serverError(error)
+        else setError(error instanceof HttpError && error.status === 403 && (error.payload as { error?: string })?.error === "invalid_invitation" ? "Пригласительный код не найден или уже использован." : mode === "server" ? serverError(error)
           : "Не удалось сохранить вход в браузере. Попробуйте ещё раз.");
       },
     );
@@ -96,7 +96,7 @@ export function useGroupAccess({
       setLoginError("");
     },
     isBusy: () => pending.current,
-    createGroup: () => mode === "server" ? enter(undefined, "/created") : navigate("/created"),
+    createGroup: (invitationCode: string) => mode === "server" ? enter(undefined, "/created", invitationCode) : navigate("/created"),
     enterBudget: () => mode === "server" ? navigate("/history") : enter(),
     login: () => enter(loginCode),
     logout: () => groupAction(() => access.leave(), "", "/welcome"),

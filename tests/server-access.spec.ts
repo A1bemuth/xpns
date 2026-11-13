@@ -29,6 +29,7 @@ test("creation waits for confirmation, prevents duplicate submission, copies ful
     } });
   });
   await page.goto("/#/welcome");
+  await page.getByLabel("Пригласительный код", { exact: true }).fill("ABC234");
   const create = page.getByRole("button", { name: "Создать групповой бюджет" });
   await create.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
   await expect.poll(() => posts).toBe(1);
@@ -52,9 +53,11 @@ test("uncertain creation retries reconciliation only, restored session explains 
   await page.goto("/#/welcome");
   await expect(page.getByRole("button", { name: "Создать групповой бюджет" })).toBeVisible();
   await page.route("**/api/session", route => route.fulfill({ status: 503, json: {} }));
+  await page.getByLabel("Пригласительный код", { exact: true }).fill("ABC234");
   await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
   await expect(page.getByRole("alert")).toContainText("Не удалось связаться с сервером");
   await page.route("**/api/session", route => route.fulfill({ json: session }));
+  await page.getByLabel("Пригласительный код", { exact: true }).fill("ABC234");
   await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
   await expect(page.locator(".group-code")).toHaveText("Код недоступен");
   await expect(page.getByText("Сервер не позволяет", { exact: false })).toBeVisible();
@@ -113,8 +116,24 @@ test("clipboard rejection offers manual copy of available code", async ({ page }
   });
   await page.route("**/api/groups", route => route.fulfill({ json: { ...session, code } }));
   await page.goto("/#/welcome");
+  await page.getByLabel("Пригласительный код", { exact: true }).fill("ABC234");
   await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
   await page.getByRole("button", { name: "Скопировать код", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("скопируйте его вручную");
   await expect(page.locator(".group-code")).toHaveText(code);
+});
+
+test("creation requires an invitation and explains a rejected invitation", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/groups", async route => {
+    expect(route.request().postDataJSON()).toEqual({ invitationCode: "ABC234" });
+    await route.fulfill({ status: 403, json: { error: "invalid_invitation" } });
+  });
+  await page.goto("/#/welcome");
+  const create = page.getByRole("button", { name: "Создать групповой бюджет" });
+  await expect(create).toBeDisabled();
+  await page.getByLabel("Пригласительный код", { exact: true }).fill("abc234");
+  await create.click();
+  await expect(page.getByRole("alert")).toContainText("не найден или уже использован");
+  await expect(create).toBeEnabled();
 });

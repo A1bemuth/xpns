@@ -1,13 +1,15 @@
+import { useState } from "react";
 import { InstallButton } from "../features/install/InstallButton";
 import { ArrowRight } from "lucide-react";
 import { BottomActions, Button, ErrorNotice } from "../components";
 export function Welcome({ navigate, mode, createGroup, busy, error }: {
   navigate: (path: string) => void;
   mode: "demo" | "server";
-  createGroup: () => void;
+  createGroup: (invitationCode: string) => void;
   busy: boolean;
   error: string;
 }) {
+  const [invitationCode, setInvitationCode] = useState("");
   return (
     <div className="screen welcome-screen">
       <header className="brand-header">
@@ -57,7 +59,25 @@ export function Welcome({ navigate, mode, createGroup, busy, error }: {
       </div>
       <BottomActions>
         {error && <ErrorNotice>{error}</ErrorNotice>}
-        <Button onClick={createGroup} busy={busy}>
+        {mode === "server" && (
+          <div>
+            <label className="field-label" htmlFor="invitation-code">Пригласительный код</label>
+            <input
+              id="invitation-code"
+              className="text-input code-input"
+              value={invitationCode}
+              onChange={event => setInvitationCode(event.target.value.toUpperCase())}
+              maxLength={6}
+              disabled={busy}
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby="invitation-help"
+            />
+            <p className="caption" id="invitation-help">Одно приглашение позволяет создать одну группу.</p>
+          </div>
+        )}
+        <Button onClick={() => createGroup(invitationCode)} disabled={mode === "server" && !/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(invitationCode.trim())} busy={busy}>
           Создать групповой бюджет <ArrowRight size={20} />
         </Button>
         <Button secondary onClick={() => navigate("/login")}>

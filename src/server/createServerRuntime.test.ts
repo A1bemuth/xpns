@@ -27,7 +27,7 @@ describe("server runtime", () => {
   it.each([undefined, code])("confirms entry then retries only failed history (%s)", async input => {
     const { client, fetcher } = setup([response({}, 401), response({ ...session, code }), response({}, 503)]);
     const runtime = await createServerRuntime(client);
-    await runtime.access.enter(input);
+    await (input === undefined ? runtime.access.create("ABC234") : runtime.access.enter(input));
     await settle(runtime);
     expect(runtime.snapshot).toMatchObject({ session: true, expenses: [], code: input ? null : code });
     expect(runtime.lifecycle!.getState().status).toBe("error");
@@ -54,7 +54,7 @@ describe("server runtime", () => {
       const pending = method === "GET" ? old.read() : method === "POST" ? old.save(draft, undefined, { operationId: "op" }) : method === "PUT" ? old.save(draft, item) : old.remove(item);
       const rejected = expect(pending).rejects.toBeInstanceOf(StaleSessionError);
       fetcher.mockResolvedValueOnce(response(session)).mockResolvedValueOnce(response({ expenses: [] }));
-      await runtime.access.enter(code);
+      await (code === undefined ? runtime.access.create("ABC234") : runtime.access.enter(code));
       await settle(runtime);
       release(response(method === "GET" ? { expenses: [item] } : method === "DELETE" ? { deleted: true } : { expense: item }, status));
       await rejected;
@@ -85,7 +85,7 @@ describe("server runtime", () => {
     const rejected = expect(pending).rejects.toBeInstanceOf(StaleSessionError);
     await vi.waitFor(() => expect(release).toBeDefined());
     fetcher.mockResolvedValueOnce(response(session)).mockResolvedValueOnce(response({ expenses: [] }));
-    await runtime.access.enter(code);
+    await (code === undefined ? runtime.access.create("ABC234") : runtime.access.enter(code));
     await settle(runtime);
     release(response({}, 401));
     await rejected;

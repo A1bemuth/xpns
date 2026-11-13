@@ -84,6 +84,17 @@ export async function createServerRuntime(client = new HttpClient()): Promise<Bu
     snapshot: empty(),
     repository: undefined!,
     access: {
+      async create(invitationCode) {
+        const generation = state.generation;
+        const snapshot = await access.create(invitationCode);
+        check(generation);
+        runtime.snapshot = snapshot;
+        state = { generation: generation + 1, status: "loading", destination: "/created" };
+        bind();
+        loading = undefined;
+        void load();
+        return snapshot;
+      },
       async enter(code) {
         const generation = state.generation;
         const snapshot = await access.enter(code);

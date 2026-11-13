@@ -53,9 +53,13 @@ export class ServerGroupAccess implements GroupAccess {
 
   enter(code?: string): Promise<Snapshot> {
     if (code !== undefined) return this.login(code);
+    return Promise.reject(new Error("Invitation required"));
+  }
+
+  create(invitationCode: string): Promise<Snapshot> {
     // Share the entire POST + reconciliation, including concurrent explicit retries.
     if (!this.creation) {
-      this.creation = this.create().finally(() => { this.creation = undefined; });
+      this.creation = this.createGroup(invitationCode).finally(() => { this.creation = undefined; });
     }
     return this.creation;
   }
@@ -83,10 +87,10 @@ export class ServerGroupAccess implements GroupAccess {
     return snapshot;
   }
 
-  private async create(): Promise<Snapshot> {
+  private async createGroup(invitationCode: string): Promise<Snapshot> {
     if (this.uncertainCreation) return this.reconcileCreation();
     try {
-      const payload = await this.client.request("/api/groups", { method: "POST", body: {} });
+      const payload = await this.client.request("/api/groups", { method: "POST", body: { invitationCode } });
       const groupId = sessionGroup(payload);
       if (!object(payload) || typeof payload.code !== "string" || !CODE.test(payload.code))
         throw new HttpError("invalid_response");

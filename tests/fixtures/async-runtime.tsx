@@ -77,6 +77,7 @@ const runtime: BudgetRuntime = {
   repository,
   snapshot,
   access: {
+    create: async () => snapshot,
     enter: async () => snapshot,
     leave: async () => ({ ...snapshot, session: false }),
     rotateCode: async () => snapshot,

@@ -1,9 +1,10 @@
+import { newInvitation } from "./e2e/new-invitation";
 import { expect, test } from "@playwright/test";
 
 // These requests go through the Vite/Worker server and its real local D1 binding.
 test("creates a group and logs in against the dev server database", async ({ request, baseURL }) => {
   const headers = { Origin: baseURL! };
-  const created = await request.post("/api/groups", { headers, data: {} });
+  const created = await request.post("/api/groups", { headers, data: { invitationCode: await newInvitation() } });
   expect(created.status()).toBe(201);
   const { group, code } = await created.json();
 

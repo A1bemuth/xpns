@@ -40,6 +40,7 @@ async function add(page: Page) {
 test("default server app: empty creation, save, reload, edit, delete, change group", async ({ page }) => {
   const state = await api(page);
   await page.goto("/");
+  await page.getByLabel("Пригласительный код", { exact: true }).fill("ABC234");
   await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
   await expect(page.locator(".group-code")).toHaveText(code);
   await page.getByRole("button", { name: "Перейти в бюджет" }).click();
@@ -76,6 +77,7 @@ test("unavailable restoration retries without demo data; history retry does not 
   state.unavailable = false;
   await page.getByRole("button", { name: "Попробовать снова" }).click();
   await page.route("**/api/expenses", route => route.fulfill({ status: 503, json: {} }));
+  await page.getByLabel("Пригласительный код", { exact: true }).fill("ABC234");
   await page.getByRole("button", { name: "Создать групповой бюджет" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   expect(state.posts).toBe(1);

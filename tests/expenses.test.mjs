@@ -9,12 +9,19 @@ const counts = "SELECT count(*) AS n FROM expenses; SELECT count(*) AS n FROM ex
 test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, async (t) => {
   const db = await localD1(t);
   for (const migration of [firstMigration, authMigration, expensesMigration, deletionMigration]) await db.stage(migration);
+  await db.stage("0005_invitations.sql");
   await db.migrate();
+  let invitationIndex = 0;
+  const invitation = async () => {
+    const code = "AAAAA" + "BCDEFGHJKLMNPQRSTUVWXYZ"[invitationIndex++];
+    await db.query("INSERT INTO invitations(code, created_at) VALUES ('" + code + "', 1)");
+    return { invitationCode: code };
+  };
   let origin = await db.start();
   const a = client(() => origin), b = client(() => origin), other = client(() => origin);
-  const group = await a.send("/api/groups", "POST", {});
+  const group = await a.send("/api/groups", "POST", await invitation());
   assert.equal((await b.send("/api/session", "POST", { code: group.body.code })).status, 200);
-  await other.send("/api/groups", "POST", {});
+  await other.send("/api/groups", "POST", await invitation());
   const post = (who, data = input, headers) => who.send("/api/expenses", "POST", data, headers);
   let created;
 

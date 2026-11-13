@@ -27,6 +27,7 @@ export interface BudgetRepository {
 
 /** Access is separate from expense persistence. Runtime capabilities describe supported actions. */
 export interface GroupAccess {
+  create(invitationCode: string): Promise<Snapshot>;
   enter(code?: string): Promise<Snapshot>;
   leave(): Promise<Snapshot>;
   rotateCode(): Promise<Snapshot>;

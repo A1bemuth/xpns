@@ -21,7 +21,14 @@ test("group authorization through a real Worker and isolated local D1", { timeou
   const db = await localD1(t);
   await db.stage(firstMigration);
   await db.stage(authMigration);
+  await db.stage("0005_invitations.sql");
   await db.migrate();
+  let invitationIndex = 0;
+  const invitation = async () => {
+    const code = "AAAAA" + "BCDEFGHJKLMNPQRSTUVWXYZ"[invitationIndex++];
+    await db.query("INSERT INTO invitations(code, created_at) VALUES ('" + code + "', 1)");
+    return { invitationCode: code };
+  };
   let origin = await db.start();
   const a = client(() => origin);
   const b = client(() => origin);
@@ -33,7 +40,7 @@ test("group authorization through a real Worker and isolated local D1", { timeou
 
   await t.test("creates an empty group, returns a code once and sets a working HTTP cookie", async () => {
     const before = Date.now();
-    created = await a.send("/api/groups", "POST", {});
+    created = await a.send("/api/groups", "POST", await invitation());
     assert.equal(created.status, 201);
     assert.match(created.body.code, /^XPNS-(?:[0-9A-F]{4}-){7}[0-9A-F]{4}$/);
     assert.equal(created.body.group.currency, "VND");
@@ -57,7 +64,7 @@ test("group authorization through a real Worker and isolated local D1", { timeou
     assert.equal("token" in login.body, false);
     assert.notEqual(b.cookie, a.cookie);
     assert.deepEqual((await b.send("/api/session")).body.group, created.body.group);
-    otherCreated = await other.send("/api/groups", "POST", {});
+    otherCreated = await other.send("/api/groups", "POST", await invitation());
     assert.equal(otherCreated.status, 201);
     assert.notEqual(otherCreated.body.group.id, created.body.group.id);
     assert.notEqual(otherCreated.body.code, created.body.code);
@@ -152,7 +159,7 @@ test("group authorization through a real Worker and isolated local D1", { timeou
       const before = await db.query(counts);
       await db.query(`CREATE TRIGGER reject_auth_insert BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'private internal test detail'); END;`);
       try {
-        const result = await anonymous.send("/api/groups", "POST", {});
+        const result = await anonymous.send("/api/groups", "POST", await invitation());
         assert.equal(result.status, 503);
         assert.deepEqual(result.body, { error: "unavailable" });
         assert.equal(result.headers.has("Set-Cookie"), false);
@@ -190,7 +197,7 @@ test("group authorization through a real Worker and isolated local D1", { timeou
     await db.query("DELETE FROM login_rate_limits;");
     origin = await db.start("https");
     const secureClient = client(() => origin);
-    const result = await secureClient.send("/api/groups", "POST", {}, { "Sec-Fetch-Site": "same-origin" });
+    const result = await secureClient.send("/api/groups", "POST", await invitation(), { "Sec-Fetch-Site": "same-origin" });
     assert.equal(result.status, 201);
     checkCookie(result.headers.get("Set-Cookie"), true);
     assert.equal((await secureClient.send("/api/session")).status, 200);
