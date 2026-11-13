@@ -466,6 +466,9 @@ textarea {
   border-top: 1px solid var(--line);
   padding: 14px 0;
 }
+.history-refresh {
+  margin-bottom: 16px;
+}
 .history-toolbar h1 {
   font-size: 19px;
   letter-spacing: -0.65px;

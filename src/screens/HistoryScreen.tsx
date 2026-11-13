@@ -71,7 +71,7 @@ export function HistoryScreen({
         </button>
       </div>
       {mode === "server" && (
-        <Button secondary disabled={refreshing} onClick={() => void refresh()}>
+        <Button className="history-refresh" secondary disabled={refreshing} onClick={() => void refresh()}>
           {refreshing ? "Обновляем…" : "Обновить"}
         </Button>
       )}
