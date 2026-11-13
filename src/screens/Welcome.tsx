@@ -65,9 +65,9 @@ export function Welcome({ navigate, mode, createGroup, busy, error }: {
         </Button>
         {mode === "server" && <InstallButton />}
         <p className="demo-note">{mode === "demo" ? "Демо · данные только в этом браузере" : "Общий доступ по коду группы"}</p>
-        <a onClick={e => { if (busy) e.preventDefault(); }} aria-disabled={busy} className="catalog-link" href="#/catalog">
+        {mode === "demo" && <a onClick={e => { if (busy) e.preventDefault(); }} aria-disabled={busy} className="catalog-link" href="#/catalog">
           Каталог экранов
-        </a>
+        </a>}
       </BottomActions>
     </div>
   );

@@ -93,9 +93,9 @@ export function GroupScreen({
       <p className="group-footer">
         xpns<span>Учёт расходов. История и итоги.</span>
       </p>
-      <a onClick={e => { if (busy) e.preventDefault(); }} aria-disabled={busy} className="catalog-link" href="#/catalog">
+      {mode === "demo" && <a onClick={e => { if (busy) e.preventDefault(); }} aria-disabled={busy} className="catalog-link" href="#/catalog">
         Каталог экранов и состояний
-      </a>
+      </a>}
     </div>
   );
 }

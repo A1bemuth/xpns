@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BudgetApplication } from "./app/BudgetApplication";
 import type { BudgetRuntime, RuntimeFactory } from "./app/runtime";
 import { useRoute } from "./app/useRoute";
-import { catalogGroups, previewRoutes } from "./catalog";
 import { Button, ErrorNotice } from "./components";
 import { createServerRuntime } from "./server/createServerRuntime";
-import { createPreview } from "./demo/previewState";
-import { Catalogue } from "./screens/Catalogue";
+const DevelopmentCatalogue = import.meta.env.DEV
+  ? lazy(() => import("./demo/DevelopmentCatalogue"))
+  : null;
 
 export default function App({
   createRuntime = createServerRuntime,
@@ -14,38 +14,13 @@ export default function App({
   createRuntime?: RuntimeFactory;
 }) {
   const route = useRoute();
-  if (route === "/catalog")
-    return (
-      <main className="app-shell">
-        <Catalogue />
-      </main>
-    );
-  if (route.startsWith("/preview/")) {
-    const preview = route.split("/")[2];
-    if (!previewRoutes[preview])
-      return (
-        <main className="app-shell">
-          <Catalogue />
-        </main>
-      );
-    return <Preview key={preview} preview={preview} />;
-  }
-  return <ApplicationLoader createRuntime={createRuntime} route={route} />;
-}
-
-function Preview({ preview }: { preview: string }) {
-  const [example] = useState(() => createPreview(preview));
-  const name = catalogGroups
-    .flatMap((group) => [...group.items])
-    .find(([id]) => id === preview)?.[1];
-  return (
-    <BudgetApplication
-      runtime={example.runtime}
-      scene={example.state}
-      route={example.state.route!}
-      previewName={name}
-    />
+  const catalogueRoute = route === "/catalog" || route.startsWith("/preview/");
+  if (DevelopmentCatalogue && catalogueRoute) return (
+    <Suspense fallback={<main className="app-shell"><p role="status">Загружаем…</p></main>}>
+      <DevelopmentCatalogue route={route} />
+    </Suspense>
   );
+  return <ApplicationLoader createRuntime={createRuntime} route={catalogueRoute ? "/" : route} />;
 }
 
 function ApplicationLoader({
