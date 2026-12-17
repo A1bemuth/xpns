@@ -606,8 +606,10 @@ textarea {
   display: grid;
   justify-items: center;
   gap: 12px;
+  pointer-events: none;
 }
 .fab {
+  pointer-events: auto;
   height: 64px;
   width: 64px;
   display: flex;
@@ -637,6 +639,9 @@ textarea {
   text-align: center;
   gap: 20px;
   margin: 36px 0 120px;
+}
+.history-screen .empty-state {
+  margin-bottom: max(152px, calc(128px + env(safe-area-inset-bottom)));
 }
 .empty-state > svg {
   color: #65715c;
