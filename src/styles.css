@@ -463,6 +463,7 @@ textarea {
   padding: 14px 0;
 }
 .history-toolbar h1 {
+  flex: none;
   font-size: 19px;
   letter-spacing: -0.65px;
   white-space: nowrap;
@@ -489,9 +490,26 @@ textarea {
   background: var(--ink);
   color: #fff;
 }
+.history-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+}
+.history-toolbar-actions .icon-button {
+  flex: none;
+  background: var(--surface);
+}
 .filter-chip {
+  min-width: 48px;
   padding: 10px 12px;
   font-size: 12px;
+}
+.filter-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .expense-groups {
   padding-bottom: max(152px, calc(128px + env(safe-area-inset-bottom)));
@@ -1588,19 +1606,11 @@ fieldset.control-group {
   flex-shrink: 0;
 }
 
-.history-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 22px;
-}
 .import-match .button {
   min-height: 48px;
   padding: 10px 12px;
   font-size: 14px;
   gap: 8px;
-}
-.history-actions .icon-button {
-  background: var(--surface);
 }
 .import-screen h1 {
   font-size: 30px;

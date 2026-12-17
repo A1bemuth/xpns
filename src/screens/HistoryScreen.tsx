@@ -63,24 +63,24 @@ export function HistoryScreen({
         <h1>
           Расходы <span>{expenses.length}</span>
         </h1>
-        <button
-          className={`chip filter-chip ${filters.category !== "all" ? "active" : ""}`}
-          onClick={openCategory}
-        >
-          <SlidersHorizontal size={17} aria-hidden="true" />
-          {filters.category === "all"
-            ? "Все категории"
-            : categoryName(filters.category)}
-        </button>
-      </div>
-      {mode === "server" && (
-        <div className="history-actions">
-          <IconButton label={refreshing ? "Обновляем…" : "Обновить"} disabled={refreshing}
-            title="Обновить" onClick={() => void refresh()}>
-            <RefreshCw size={19} className={refreshing ? "spin" : ""} />
-          </IconButton>
+        <div className="history-toolbar-actions">
+          <button
+            className={`chip filter-chip ${filters.category !== "all" ? "active" : ""}`}
+            onClick={openCategory}
+          >
+            <SlidersHorizontal size={17} aria-hidden="true" />
+            <span className="filter-chip-label">
+              {filters.category === "all" ? "Все категории" : categoryName(filters.category)}
+            </span>
+          </button>
+          {mode === "server" && (
+            <IconButton label={refreshing ? "Обновляем…" : "Обновить"} disabled={refreshing}
+              title="Обновить" onClick={() => void refresh()}>
+              <RefreshCw size={19} className={refreshing ? "spin" : ""} />
+            </IconButton>
+          )}
         </div>
-      )}
+      </div>
       {loading ? (
         <div
           className="loading-list"
