@@ -15,6 +15,10 @@
   --danger: #9d3933;
   --gutter: 24px;
   --radius: 24px;
+  --motion-press: 100ms;
+  --motion-enter: 150ms;
+  --motion-sheet: 175ms;
+  --motion-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 * {
   box-sizing: border-box;
@@ -136,17 +140,9 @@ h2 {
   font-size: 16px;
   line-height: 1.55;
   font-weight: 600;
-  transition:
-    background 0.15s,
-    transform 0.15s;
 }
 .button:hover:not(:disabled) {
   background: #383d36;
-}
-.button:active:not(:disabled),
-.icon-button:active,
-.category-card:active {
-  transform: scale(0.98);
 }
 .button.secondary {
   background: var(--surface);
@@ -1523,6 +1519,54 @@ textarea {
     margin-top: 24px;
   }
 }
+/* Entrances are brief and never gate focus, input, navigation or dismissal. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.button, .icon-button, .fab, .chip, .category-card, .tabs button, .number-pad > button) {
+    transition:
+      background-color var(--motion-press) ease-out,
+      transform var(--motion-press) var(--motion-out);
+  }
+  :is(.button, .icon-button, .fab, .chip, .category-card, .tabs button, .number-pad > button):active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  /* Animate the intro rather than the screen so fixed actions stay put. */
+  .screen > :is(h1, .step-intro, .balance, .form-intro, .detail-hero, .welcome-main, .created-main),
+  .toast,
+  .error-notice,
+  .conflict-box,
+  .import-warning {
+    animation: quick-enter var(--motion-enter) var(--motion-out);
+  }
+  .toast {
+    --enter-offset: -6px;
+  }
+  .sheet[open] {
+    --enter-offset: 10px;
+    --enter-opacity: 0.85;
+    animation: quick-enter var(--motion-sheet) var(--motion-out);
+  }
+  .sheet[open]::backdrop {
+    animation: quick-backdrop var(--motion-enter) ease-out;
+  }
+}
+
+@keyframes quick-enter {
+  from {
+    opacity: var(--enter-opacity, 0.92);
+    translate: 0 var(--enter-offset, 4px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes quick-backdrop {
+  from {
+    background-color: #18201500;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

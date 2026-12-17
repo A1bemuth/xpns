@@ -53,7 +53,7 @@ export function AddExpenseScreen({
         }
         close={closeDraft}
       />
-      <div className="step-intro">
+      <div className="step-intro" key={addStep}>
         <p className="eyebrow">НОВЫЙ РАСХОД · {addStep + 1} ИЗ 4</p>
         <h1>
           {
