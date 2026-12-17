@@ -498,7 +498,7 @@ textarea {
   font-size: 12px;
 }
 .expense-groups {
-  padding-bottom: 100px;
+  padding-bottom: max(152px, calc(128px + env(safe-area-inset-bottom)));
 }
 .day-group {
   margin-bottom: 27px;
@@ -598,11 +598,16 @@ textarea {
   color: var(--muted);
   padding: 12px 0;
 }
-.fab {
+.fab-stack {
   position: fixed;
   z-index: 5;
   bottom: max(24px, env(safe-area-inset-bottom));
   right: max(24px, calc((100vw - 430px) / 2 + 24px));
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.fab {
   height: 64px;
   width: 64px;
   display: flex;
@@ -615,6 +620,15 @@ textarea {
 }
 .fab:hover {
   background: #3b4236;
+}
+.fab-import {
+  width: 52px;
+  height: 52px;
+  background: #e8e9e6;
+  color: var(--ink);
+}
+.fab-import:hover {
+  background: #dbded8;
 }
 .empty-state {
   display: flex;
@@ -1405,7 +1419,7 @@ textarea {
   font-size: 16px;
 }
 @media (min-width: 431px) {
-  .fab {
+  .fab-stack {
     right: calc((100vw - 390px) / 2 + 24px);
   }
   .sheet {
@@ -1527,11 +1541,9 @@ fieldset.control-group {
 
 .history-actions {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
   margin-bottom: 22px;
 }
-.history-actions .button,
 .import-match .button {
   min-height: 48px;
   padding: 10px 12px;

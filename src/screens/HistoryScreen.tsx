@@ -73,15 +73,14 @@ export function HistoryScreen({
             : categoryName(filters.category)}
         </button>
       </div>
-      <div className="history-actions">
-        <ScreenshotPicker pick={pickScreenshot} />
-        {mode === "server" && (
+      {mode === "server" && (
+        <div className="history-actions">
           <IconButton label={refreshing ? "Обновляем…" : "Обновить"} disabled={refreshing}
             title="Обновить" onClick={() => void refresh()}>
             <RefreshCw size={19} className={refreshing ? "spin" : ""} />
           </IconButton>
-        )}
-      </div>
+        </div>
+      )}
       {loading ? (
         <div
           className="loading-list"
@@ -137,9 +136,12 @@ export function HistoryScreen({
           </Button>
         </div>
       )}
-      <button className="fab" onClick={add} aria-label="Добавить расход">
-        <Plus size={29} strokeWidth={1.7} />
-      </button>
+      <div className="fab-stack">
+        <ScreenshotPicker pick={pickScreenshot} floating />
+        <button className="fab" type="button" onClick={add} aria-label="Добавить расход">
+          <Plus size={29} strokeWidth={1.7} aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }
