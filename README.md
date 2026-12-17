@@ -378,12 +378,12 @@ Workflow **Deploy xpns to Cloudflare** запускается при обнов�
 **Один раз перед первым запуском:**
 
 1. В Cloudflare Dashboard создайте [API token для GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) для одного аккаунта. Для этого workflow нужны **Account → Workers Scripts → Edit** и **Account → D1 → Edit**. Не используйте Global API Key и не передавайте токен в чат или код.
-2. В GitHub → Settings → Environments создайте `production`, разрешите выпуск только из `master`. Добавьте Environment secret `CLOUDFLARE_API_TOKEN` и Environment variables:
+2. В GitHub → Settings → Environments откройте `cloud` (или создайте его, если его ещё нет), разрешите выпуск только из `master`. Добавьте Environment secret `CLOUDFLARE_API_TOKEN` и Environment variables:
    - `CLOUDFLARE_ACCOUNT_ID`: ID аккаунта Cloudflare, которому принадлежит Worker.
    - `XPNS_WORKER_NAME`: имя существующего Worker, как в Cloudflare Dashboard.
    - `XPNS_PRODUCTION_ORIGIN`: существующий адрес приложения, например `https://budget.example`, без пути, параметров и логина.
    - `XPNS_D1_DATABASE_ID` (необязательно): ожидаемый UUID рабочей базы для дополнительной сверки. Без него база определяется по binding `DB` версии, обслуживающей production.
-3. Отключите параллельный автовыпуск (например, Cloudflare Workers Builds из той же ветки). Чтобы выпуск происходил только после PR, запретите прямые push в `master` в правилах ветки. Для полностью автоматического выпуска не включайте обязательное ручное одобрение среды `production`.
+3. Отключите параллельный автовыпуск (например, Cloudflare Workers Builds из той же ветки). Чтобы выпуск происходил только после PR, запретите прямые push в `master` в правилах ветки. Для полностью автоматического выпуска не включайте обязательное ручное одобрение окружения `cloud`.
 
 Автовыпуск выключен по умолчанию. Сначала влейте workflow в `master`, настройте среду и запустите **Actions → Deploy xpns to Cloudflare → Run workflow → master**. Ручной запуск проверяет доступ для чтения к Worker и D1, собирает артефакт, выполняет dry-run и читает `/api/health`; права на запись без публикации этим не подтверждаются.
 
