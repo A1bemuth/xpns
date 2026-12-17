@@ -1,8 +1,8 @@
-import { ImagePlus } from "lucide-react";
+import { Camera, ImagePlus } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "../../components";
 
-export function ScreenshotPicker({ pick }: { pick: (file: File) => void }) {
+export function ScreenshotPicker({ pick, floating = false }: { pick: (file: File) => void; floating?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -18,10 +18,17 @@ export function ScreenshotPicker({ pick }: { pick: (file: File) => void }) {
           if (file) pick(file);
         }}
       />
-      <Button secondary onClick={() => input.current?.click()}>
-        <ImagePlus size={20} aria-hidden="true" />
-        Добавить из скриншота
-      </Button>
+      {floating ? (
+        <button className="fab fab-import" type="button" aria-label="Добавить из скриншота"
+          title="Добавить из скриншота" onClick={() => input.current?.click()}>
+          <Camera size={24} strokeWidth={1.7} aria-hidden="true" />
+        </button>
+      ) : (
+        <Button secondary onClick={() => input.current?.click()}>
+          <ImagePlus size={20} aria-hidden="true" />
+          Добавить из скриншота
+        </Button>
+      )}
     </>
   );
 }

@@ -9,6 +9,13 @@ test("Bybit: the actual picker and local worker read only complete, successful V
   await page.getByRole("button", { name: "Перейти в бюджет" }).click();
   const picker = page.getByRole("button", { name: "Добавить из скриншота" });
   await expect(picker).toBeEnabled();
+  const manual = page.getByRole("button", { name: "Добавить расход", exact: true });
+  const camera = await picker.boundingBox();
+  const plus = await manual.boundingBox();
+  expect(camera && plus).toBeTruthy();
+  expect(camera!.y + camera!.height).toBeLessThan(plus!.y);
+  expect(camera!.x + camera!.width / 2).toBeCloseTo(plus!.x + plus!.width / 2, 1);
+
 
   // Use bundled fonts and a synthetic phone screenshot, never real payment data.
   const image = await page.evaluate(async () => {
