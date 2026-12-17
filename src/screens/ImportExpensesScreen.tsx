@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Link2, Pencil, Trash2, Unlink } from "lucide-react";
+import { Check, ChevronDown, Link2, Trash2, Unlink } from "lucide-react";
 import { useState } from "react";
 import {
   BottomActions, Button, CategoryIcon, ErrorNotice, IconButton, PageHeader, Sheet,
@@ -19,7 +19,6 @@ type Props = {
 export function ImportExpensesScreen({ initialFile, repository, back, onSaved }: Props) {
   const review = useExpenseImport(initialFile, repository, onSaved);
   const { rows, update, locked, error, reading } = review;
-  const [editing, setEditing] = useState<ImportRow>();
   const [discard, setDiscard] = useState(false);
   const included = rows.filter((row) => !row.match);
   const count = included.length;
@@ -59,14 +58,10 @@ export function ImportExpensesScreen({ initialFile, repository, back, onSaved }:
                   <div className="import-head">
                     <PaymentSummary row={row} />
                     {!row.match && (
-                      <div className="import-tools">
-                        <IconButton label="Редактировать" onClick={() => setEditing(row)}>
-                          <Pencil size={19} />
-                        </IconButton>
-                        <IconButton label="Удалить из списка" onClick={() => update(row.key, () => null)}>
-                          <Trash2 size={19} />
-                        </IconButton>
-                      </div>
+                      <IconButton className="import-delete" label="Удалить из списка"
+                        onClick={() => update(row.key, () => null)}>
+                        <Trash2 size={19} />
+                      </IconButton>
                     )}
                   </div>
                   <p className="import-merchant">Bybit: {row.merchant || "название не распознано"}</p>
@@ -100,17 +95,6 @@ export function ImportExpensesScreen({ initialFile, repository, back, onSaved }:
             {!count && <Button subtle onClick={back}>Вернуться в историю</Button>}
           </BottomActions>
         </>
-      )}
-      {editing && (
-        <Sheet title="Редактирование" close={() => setEditing(undefined)}>
-          <PaymentSummary row={editing} />
-          <p className="import-merchant">Bybit: {editing.merchant || "название не распознано"}</p>
-          <RowFields value={editing} change={(fields) => setEditing({ ...editing, ...fields })} />
-          <Button onClick={() => {
-            update(editing.key, (row) => ({ ...row, description: editing.description, category: editing.category }));
-            setEditing(undefined);
-          }}>Сохранить изменения</Button>
-        </Sheet>
       )}
       {discard && (
         <Sheet title="Закрыть список?" close={() => setDiscard(false)}>

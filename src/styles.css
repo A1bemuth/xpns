@@ -1589,7 +1589,6 @@ fieldset.control-group {
   scroll-margin: 16px 0 134px;
 }
 .import-head,
-.import-tools,
 .import-total,
 .import-match p {
   display: flex;
@@ -1601,10 +1600,8 @@ fieldset.control-group {
   justify-content: space-between;
   gap: 6px;
 }
-.import-tools {
+.import-delete {
   margin: -6px -10px -6px auto;
-}
-.import-tools button:last-child {
   color: var(--danger);
 }
 .import-payment h2 {
@@ -1665,9 +1662,6 @@ fieldset.control-group {
 .import-category svg:last-child {
   left: auto;
   right: 12px;
-}
-.import-screen .sheet .import-fields {
-  margin: 16px 0 24px;
 }
 .import-card.matched {
   background: #f7efde;

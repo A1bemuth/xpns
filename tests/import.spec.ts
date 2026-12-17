@@ -41,7 +41,7 @@ async function list(page: Page) {
   return (await (await page.request.get(new URL("/api/expenses", page.url()).href)).json()).expenses;
 }
 
-test("mobile review: full-history matching, unlink, edit, delete and shared atomic save", async ({ page }) => {
+test("mobile review: full-history matching, unlink, inline edit, delete and shared atomic save", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 680 });
   await open(page, [
     sample, { ...sample, amount: 20000 }, { ...sample, time: "09:00:00" },
@@ -66,13 +66,11 @@ test("mobile review: full-history matching, unlink, edit, delete and shared atom
   await expect(unlinked.locator("input, select")).toHaveCount(2);
   await unlinked.getByLabel("Название").fill("  Кофе  ");
   await unlinked.getByLabel("Категория").selectOption("cafe");
-  await rows.nth(2).getByRole("button", { name: "Редактировать" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.locator("input, select")).toHaveCount(2);
-  await dialog.getByLabel("Название").fill("Такси");
-  await dialog.getByLabel("Категория").selectOption("transport");
-  await dialog.getByRole("button", { name: "Сохранить изменения" }).click();
-  await expect(rows.nth(2).getByLabel("Название")).toHaveValue("Такси");
+  await expect(rows.getByRole("button", { name: "Редактировать" })).toHaveCount(0);
+  await expect(rows.nth(2).getByRole("button")).toHaveCount(1);
+  await rows.nth(2).getByLabel("Название").fill("Такси");
+  await rows.nth(2).getByLabel("Категория").selectOption("transport");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await rows.nth(3).getByLabel("Название").fill("Другое");
   await rows.last().getByRole("button", { name: "Удалить из списка" }).click();
   await expect(rows).toHaveCount(4);
