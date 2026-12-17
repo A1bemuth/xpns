@@ -107,3 +107,22 @@ it("accepts save options while retaining demo creation and edit behavior", async
   const edited = await repo.save({ ...draft, amount: "200" }, first.expense, options);
   expect(edited.expense).toMatchObject({ id: first.expense.id, amount: 200, version: 2 });
 });
+
+it("commits a whole reviewed list in one write or none", async () => {
+  let writes = 0;
+  const demo = new LocalBudgetRepository({
+    getItem: () => null,
+    setItem: () => { writes++; },
+  });
+  const before = await demo.read();
+  const draft = { ...blankDraft(), amount: "25000", description: " Ланч " };
+  const options = { operationId: "demo-import" };
+  await expect(demo.importExpenses([draft, blankDraft()], options)).rejects.toThrow();
+  expect(writes).toBe(0);
+  expect(await demo.read()).toBe(before);
+  const saved = await demo.importExpenses([draft, draft], options);
+  expect(writes).toBe(1);
+  expect(saved.expenses[0].id).not.toBe(saved.expenses[1].id);
+  expect(saved.expenses[0].description).toBe("Ланч");
+  expect(saved.snapshot.expenses).toHaveLength(before.expenses.length + 2);
+});

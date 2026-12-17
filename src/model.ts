@@ -1,6 +1,7 @@
 export const TIME_ZONE = "Asia/Ho_Chi_Minh";
 export const DEFAULT_CODE = "XPNS-2026";
 export const MAX_AMOUNT = 999_999_999_999;
+export const MAX_IMPORT_ROWS = 50;
 export const categories = [
   { id: "groceries", name: "Продукты" },
   { id: "cafe", name: "Кафе" },

@@ -22,7 +22,7 @@ export function checkCsrf(request: Request) {
   }
 }
 
-export async function readObject(request: Request): Promise<Record<string, unknown>> {
+export async function readObject(request: Request, maxBytes = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
   if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     throw new ApiError(415, "unsupported_media_type");
   }
@@ -35,7 +35,7 @@ export async function readObject(request: Request): Promise<Record<string, unkno
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BODY_BYTES) {
+      if (size > maxBytes) {
         await reader.cancel();
         throw new ApiError(413, "payload_too_large");
       }

@@ -11,6 +11,7 @@ import { EditExpenseScreen } from "../screens/EditExpenseScreen";
 import { ExpenseDetailScreen } from "../screens/ExpenseDetailScreen";
 import { GroupScreen } from "../screens/GroupScreen";
 import { HistoryScreen } from "../screens/HistoryScreen";
+import { ImportExpensesScreen } from "../screens/ImportExpensesScreen";
 import { LoginScreen } from "../screens/LoginScreen";
 import { PreviewBar } from "../screens/PreviewBar";
 import { SummaryScreen } from "../screens/SummaryScreen";
@@ -69,6 +70,11 @@ function BudgetScenario({
   const route = scene ? localRoute : externalRoute;
   const [modal, setModal] = useState<Modal>(scene?.modal ?? null);
   const [highlighted, setHighlighted] = useState("");
+  const [pendingScreenshot, setPendingScreenshot] = useState<File>();
+  useEffect(() => {
+    // Transfer the file once. Back/forward navigation must not import it again.
+    if (route === "/import") setPendingScreenshot(undefined);
+  }, [route]);
   const closeModal = () => { if (!access.isBusy()) setModal(null); };
   const navigate = (path: string, replace = false) => {
     if (!isCurrent() || editor.isSending() || access.isBusy()) return;
@@ -190,6 +196,29 @@ function BudgetScenario({
           openCategory={() => setModal("category-filter")}
           reset={filters.reset}
           add={editor.startAdd}
+          pickScreenshot={(file) => {
+            setPendingScreenshot(file);
+            navigate("/import");
+          }}
+        />
+      );
+    if (route === "/import")
+      return (
+        <ImportExpensesScreen
+          initialFile={pendingScreenshot}
+          repository={runtime.repository}
+          back={() => navigate("/history", true)}
+          onSaved={({ snapshot, expenses, refreshError }) => {
+            if (!isCurrent()) return;
+            setSnapshot(snapshot);
+            justSaved.current = true;
+            setHighlighted(expenses[0].id);
+            filters.revealExpenses(expenses);
+            navigate("/history", true);
+            notify(refreshError
+              ? "Список сохранён. Обновите историю, чтобы увидеть изменения."
+              : `Добавлено расходов: ${expenses.length}`);
+          }}
         />
       );
     if (route === "/summary")

@@ -133,6 +133,9 @@ try {
         ["DELETE", "/api/session", undefined],
         ["POST", "/api/expenses", { operationId: randomUUID(), amount: 1, description: "CSRF",
           category: "other", date: expense.date }],
+        ["POST", "/api/expenses/import", { operationId: randomUUID(), expenses: [
+          { amount: 1, description: "CSRF", category: "other", date: expense.date },
+        ] }],
         ["PUT", "/api/expenses/" + expense.id, { ...expense, amount: 2 }],
         ["DELETE", "/api/expenses/" + expense.id, { version: expense.version }],
       ]) await api(a, method, path, data, 403, foreign);
