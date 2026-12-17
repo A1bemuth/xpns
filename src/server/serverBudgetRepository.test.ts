@@ -202,3 +202,42 @@ it("POST starts a fresh GET even while a pre-write GET is pending", async () => 
   delayed.resolve(json({ expenses: [] }));
   expect((await old).expenses).toEqual([first]);
 });
+
+describe("batch imports", () => {
+  it("sends only the reviewed fields, validates the result and refreshes history once", async () => {
+    const { repo, fetcher } = setup();
+    const second = { ...first, id: "expense-2" };
+    const withMetadata = { ...draft, merchant: "NOT SAVED", time: "09:50:00" };
+    fetcher.mockResolvedValueOnce(json({ expenses: [first, second] }, 201))
+      .mockResolvedValueOnce(json({ expenses: [second] }));
+    const result = await repo.importExpenses([withMetadata, draft], options);
+    const fields = { ...draft, amount: 100, description: "Coffee" };
+    expect(fetcher.mock.calls[0][0]).toBe("/api/expenses/import");
+    expect(fetcher.mock.calls[0][1]?.method).toBe("POST");
+    expect(JSON.parse(fetcher.mock.calls[0][1]?.body as string)).toEqual({ ...options, expenses: [fields, fields] });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(result.expenses).toEqual([first, second]);
+    expect(result.snapshot.expenses).toEqual([second]);
+  });
+
+  it("never partially submits an invalid batch", async () => {
+    const { repo, fetcher } = setup();
+    await expect(repo.importExpenses([], options)).rejects.toThrow();
+    await expect(repo.importExpenses([draft, { ...draft, amount: "0" }], options)).rejects.toThrow();
+    await expect(repo.importExpenses(Array(51).fill(draft), options)).rejects.toThrow();
+    await expect(repo.importExpenses([draft], { operationId: "../" })).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("rejects mismatched confirmations, never retries a committed import for a refresh failure", async () => {
+    const { repo, fetcher } = setup();
+    for (const expenses of [[], [first, first], [{ ...first, description: "Wrong" }]]) {
+      fetcher.mockResolvedValueOnce(json({ expenses }, 201));
+      await expect(repo.importExpenses([draft], options)).rejects.toMatchObject(invalid);
+    }
+    fetcher.mockResolvedValueOnce(json({ expenses: [first] }, 201)).mockRejectedValueOnce(new Error("offline"));
+    const saved = await repo.importExpenses([draft], options);
+    expect(saved.expenses).toEqual([first]);
+    expect(saved.refreshError?.kind).toBe("unavailable");
+  });
+});

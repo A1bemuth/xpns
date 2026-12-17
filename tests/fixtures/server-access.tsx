@@ -17,6 +17,7 @@ createRoot(document.getElementById("root")!).render(
         read: async () => snapshot,
         subscribe: () => () => {},
         save: async () => { throw new Error("Expenses are outside this fixture"); },
+        importExpenses: async () => { throw new Error("Expenses are outside this fixture"); },
         remove: async () => { throw new Error("Expenses are outside this fixture"); },
       },
     };

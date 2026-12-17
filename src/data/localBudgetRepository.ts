@@ -8,6 +8,8 @@ import {
 } from "../model";
 import {
   ConflictError,
+  importFields,
+  type ImportResult,
   type BudgetRepository,
   type SaveResult,
   type SaveOptions,
@@ -112,6 +114,16 @@ export class LocalBudgetRepository implements BudgetRepository {
       }),
       expense,
     };
+  }
+  async importExpenses(drafts: Draft[], options: SaveOptions): Promise<ImportResult> {
+    const fields = importFields(drafts, options);
+    const current = this.readCurrent();
+    const createdAt = new Date().toISOString();
+    const expenses = fields.map((item) => ({
+      ...item, id: crypto.randomUUID(), version: 1, createdAt,
+    }));
+    const snapshot = this.commit({ ...current, expenses: [...current.expenses, ...expenses] });
+    return { snapshot, expenses };
   }
   async remove(original: Expense) {
     const current = this.readCurrent();

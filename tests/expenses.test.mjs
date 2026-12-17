@@ -339,6 +339,74 @@ test("expenses through a real Worker and isolated D1", { timeout: 240_000 }, asy
     }
   });
 
+  const importPath = "/api/expenses/import";
+  const row = { amount: 3400, description: "Книга", category: "other", date: "2028-03-05" };
+  const list = { operationId: "batch-1", expenses: [row, row, { ...row, amount: 15000 }] };
+  const importList = (who, data = list, headers) => who.send(importPath, "POST", data, headers);
+
+  await t.test("imports an ordered list once, including identical rows; retries cannot resurrect deleted expenses", async () => {
+    const before = (await a.send("/api/expenses")).body.expenses.length;
+    const replies = await Promise.all([importList(a), importList(b)]);
+    const result = replies[0].body;
+    for (const reply of replies) {
+      assert.equal(reply.status, 201);
+      assert.deepEqual(reply.body, result);
+    }
+    const rows = result.expenses;
+    assert.equal(new Set(rows.map((x) => x.id)).size, list.expenses.length);
+    assert.deepEqual(rows.map(({ id, createdAt, ...fields }) => fields),
+      list.expenses.map((item) => ({ ...item, version: 1 })));
+    const shared = (await b.send("/api/expenses")).body.expenses;
+    assert.equal(shared.length, before + rows.length);
+    for (const row of rows) assert.deepEqual(shared.find((item) => item.id === row.id), row);
+    assert.equal((await importList(a, { ...list, expenses: [...list.expenses].reverse() })).status, 409);
+    assert.equal((await post(a, { ...row, operationId: list.operationId })).status, 409);
+    assert.equal((await importList(a, { ...list, operationId: input.operationId })).status, 409);
+    assert.equal((await b.send(`/api/expenses/${rows[0].id}`, "DELETE", { version: 1 })).status, 200);
+    const reordered = list.expenses.map((item) => Object.fromEntries(Object.entries(item).reverse()));
+    assert.deepEqual((await importList(a, { ...list, expenses: reordered })).body, result);
+    const current = (await a.send("/api/expenses")).body.expenses;
+    assert.equal(current.length, before + rows.length - 1);
+    assert.equal(current.some((item) => item.id === rows[0].id), false);
+    const independent = await importList(other);
+    assert.equal(independent.status, 201);
+    assert.notEqual(independent.body.expenses[0].id, rows[0].id);
+  });
+
+  await t.test("validates every import field, authentication, CSRF and batch limits before writing", async () => {
+    const before = await db.query(counts);
+    for (const invalid of [
+      { operationId: "invalid key!" }, { groupId: "injected" }, { expenses: [] }, { expenses: null },
+      { expenses: Array(51).fill(row) }, { expenses: [row, null] }, { expenses: [row, { ...row, amount: 1.1 }] },
+      { expenses: [row, { ...row, date: "2026-02-29" }] }, { expenses: [row, { ...row, merchant: "private" }] },
+    ]) {
+      assert.equal((await importList(a, { ...list, operationId: "invalid", ...invalid })).status, 400);
+    }
+    assert.equal((await importList(a, list, { Cookie: null })).status, 401);
+    assert.equal((await importList(a, list, { Origin: "https://evil.example" })).status, 403);
+    assert.equal((await importList(a, list, { "Content-Type": "text/plain" })).status, 415);
+    assert.equal((await importList(a, { ...list, padding: "x".repeat(48 * 1024) })).status, 413);
+    assert.equal((await a.send(importPath + "?groupId=x", "POST", list)).status, 400);
+    assert.deepEqual(await db.query(counts), before);
+    const full = await importList(a, { operationId: "full", expenses: Array(50).fill({ ...row, description: "я".repeat(140) }) });
+    assert.equal(full.status, 201);
+    assert.equal(full.body.expenses.length, 50);
+  });
+
+  await t.test("a failure on the last expense rolls back the entire import and permits a safe retry", async () => {
+    const before = await db.query(counts);
+    const data = { ...list, operationId: "retry-import" };
+    await db.query(`CREATE TRIGGER reject_last BEFORE INSERT ON expenses WHEN NEW.amount = 15000
+      BEGIN SELECT RAISE(ABORT, 'private detail'); END;`);
+    try {
+      const reply = await importList(a, data);
+      assert.equal(reply.status, 503);
+      assert.deepEqual(reply.body, { error: "unavailable" });
+      assert.deepEqual(await db.query(counts), before);
+    } finally { await db.query("DROP TRIGGER reject_last;"); }
+    assert.equal((await importList(b, data)).status, 201);
+  });
+
   await t.test("expired and revoked sessions cannot read, create, edit or delete", async () => {
     const saved = await snapshot();
     const revokedCookie = a.cookie;

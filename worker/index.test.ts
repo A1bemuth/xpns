@@ -35,6 +35,7 @@ describe("auth infrastructure failures", () => {
     ["GET", "/api/session", undefined],
     ["GET", "/api/expenses", undefined],
     ["POST", "/api/expenses", {}],
+    ["POST", "/api/expenses/import", {}],
     ["PUT", "/api/expenses/test-id", {}],
     ["DELETE", "/api/session", undefined],
     ["DELETE", "/api/expenses/private-id", {}],
@@ -49,7 +50,7 @@ describe("auth infrastructure failures", () => {
     expect(await response.json()).toEqual({ error: "unavailable" });
     expect(console.error).toHaveBeenCalledExactlyOnceWith({
       event: "api_server_error", method,
-      route: path.startsWith("/api/expenses/") ? "/api/expenses/:id" : path, status: 503,
+      route: path.startsWith("/api/expenses/") && method !== "POST" ? "/api/expenses/:id" : path, status: 503,
     });
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(response.headers.has("Set-Cookie")).toBe(false);

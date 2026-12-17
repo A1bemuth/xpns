@@ -61,6 +61,7 @@ const repository: BudgetRepository = {
     pendingSave = deferred<SaveResult>();
     return pendingSave.promise;
   },
+  importExpenses: async () => { throw new Error("Unused in this fixture"); },
   remove: async () => {
     throw new Error("Unused in this fixture");
   },

@@ -26,7 +26,7 @@ export default {
     const response = await dispatch(request, env);
     if (response.status >= 500) {
       const path = new URL(request.url).pathname;
-      const route = ["/api/health", "/api/groups", "/api/session", "/api/expenses"].includes(path)
+      const route = ["/api/health", "/api/groups", "/api/session", "/api/expenses", "/api/expenses/import"].includes(path)
         ? path : /^\/api\/expenses\/[^/]+$/.test(path) ? "/api/expenses/:id" : "unknown";
       console.error({
         event: "api_server_error",

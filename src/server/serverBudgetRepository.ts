@@ -1,6 +1,6 @@
 import { HttpClient, HttpError } from "../api/httpClient";
 import { validateDraft, type Draft, type Expense, type Snapshot } from "../model";
-import { ConflictError, type BudgetRepository, type SaveOptions, type SaveResult } from "../repository";
+import { ConflictError, importFields, type ImportResult, type BudgetRepository, type SaveOptions, type SaveResult } from "../repository";
 
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -20,6 +20,14 @@ function expense(value: unknown): Expense {
     category: value.category as Expense["category"], date: value.date,
     version: value.version as number, createdAt: value.createdAt,
   };
+}
+
+function expenseList(payload: unknown): Expense[] {
+  if (!object(payload) || !Array.isArray(payload.expenses)) throw new HttpError("invalid_response");
+  const expenses = payload.expenses.map(expense);
+  if (new Set(expenses.map((item) => item.id)).size !== expenses.length)
+    throw new HttpError("invalid_response");
+  return expenses;
 }
 
 function savedExpense(payload: unknown, id?: string): Expense {
@@ -46,10 +54,7 @@ export class ServerBudgetRepository implements BudgetRepository {
     const sequence = ++this.readSequence;
     const revision = this.writeRevision;
     const payload = await this.client.request("/api/expenses");
-    if (!object(payload) || !Array.isArray(payload.expenses)) throw new HttpError("invalid_response");
-    const expenses = payload.expenses.map(expense);
-    if (new Set(expenses.map((item) => item.id)).size !== expenses.length)
-      throw new HttpError("invalid_response");
+    const expenses = expenseList(payload);
     if (sequence === this.readSequence && revision === this.writeRevision)
       this.memory = { ...this.memory, expenses };
     return this.memory;
@@ -92,13 +97,29 @@ export class ServerBudgetRepository implements BudgetRepository {
     const saved = savedExpense(await this.client.request("/api/expenses", {
       method: "POST", body: { ...fields, operationId: options.operationId },
     }));
+    return { expense: saved, ...await this.afterCreate() };
+  }
+
+  async importExpenses(drafts: Draft[], options: SaveOptions): Promise<ImportResult> {
+    const fields = importFields(drafts, options);
+    const expenses = expenseList(await this.client.request("/api/expenses/import", {
+      method: "POST", body: { operationId: options.operationId, expenses: fields },
+    }));
+    if (expenses.length !== fields.length || expenses.some((saved, i) =>
+      saved.date !== fields[i].date || saved.amount !== fields[i].amount ||
+      saved.category !== fields[i].category || saved.description !== fields[i].description))
+      throw new HttpError("invalid_response");
+    return { expenses, ...await this.afterCreate() };
+  }
+
+  private async afterCreate() {
     this.writeRevision++;
     // A replayed POST confirms the operation, not the expense's current existence.
     try {
-      return { snapshot: await this.read(), expense: saved };
+      return { snapshot: await this.read() };
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
-      return { snapshot: this.memory, expense: saved, refreshError: error };
+      return { snapshot: this.memory, refreshError: error };
     }
   }
 
