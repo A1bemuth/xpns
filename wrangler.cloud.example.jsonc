@@ -1,9 +1,10 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // Copy to wrangler.cloud.jsonc and replace these three placeholders before release.
+  // Copy to wrangler.cloud.jsonc and replace these four placeholders before release.
   "name": "xpns-release-placeholder",
   "account_id": "00000000000000000000000000000000",
   "main": "worker/index.ts",
+  "keep_vars": true,
   "compatibility_date": "2026-11-08",
   "assets": {
     "not_found_handling": "single-page-application",
