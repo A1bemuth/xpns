@@ -9,7 +9,7 @@ export function useScreenFocus(
   useEffect(() => {
     window.scrollTo(0, 0);
     screenRef.current?.focus({ preventScroll: true });
-    document.title = `${addStep >= 0 ? ["Сумма", "Описание", "Категория", "Дата"][addStep] : route === "/history" ? "История" : route === "/summary" ? "Итоги" : route === "/group" ? "Группа" : "Групповой бюджет"} — xpns`;
+    document.title = `${addStep >= 0 ? ["Сумма", "Описание", "Категория", "Дата"][addStep] : route === "/history" ? "История" : route === "/import" ? "Импорт из Bybit" : route === "/summary" ? "Итоги" : route === "/group" ? "Группа" : "Групповой бюджет"} — xpns`;
   }, [route, addStep]);
   useEffect(() => {
     if (route === "/history" && highlighted && justSaved.current) {

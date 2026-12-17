@@ -14,12 +14,14 @@ export function useBudgetFilters(
   const [pendingPeriod, setPendingPeriod] = useState(filters);
   const selectCategory = (category: Filters["category"]) =>
     setFilters((f) => ({ ...f, category }));
-  const revealExpense = (expense: Expense) => {
+  const revealExpenses = (items: Expense[]) => {
     setFilters((current) => {
       const next = { ...current, category: "all" as const };
-      if (!filterExpenses([expense], next).length) {
+      if (filterExpenses(items, next).length !== items.length) {
+        const dates = items.map((item) => item.date).sort();
         next.period = "custom";
-        next.from = next.to = expense.date;
+        next.from = dates[0];
+        next.to = dates[dates.length - 1];
       }
       return next;
     });
@@ -30,7 +32,8 @@ export function useBudgetFilters(
     expenses: filterExpenses(expenses, filters),
     summaryExpenses: filterExpenses(expenses, { ...filters, category: "all" }),
     selectCategory,
-    revealExpense,
+    revealExpenses,
+    revealExpense: (expense: Expense) => revealExpenses([expense]),
     reset: () => setFilters(defaultFilters()),
     beginPeriod: () => setPendingPeriod(filters),
     patchPeriod: (patch: Partial<Filters>) =>

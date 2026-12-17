@@ -1525,3 +1525,176 @@ fieldset.control-group {
 .group-code-card > button {
   flex-shrink: 0;
 }
+
+.history-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.history-actions .button,
+.import-match .button {
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 14px;
+  gap: 8px;
+}
+.history-actions .icon-button {
+  background: var(--surface);
+}
+.import-screen h1 {
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+.import-screen progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--accent);
+}
+.import-hint {
+  margin: 12px 0 20px;
+}
+.import-warning {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #f5ead1;
+  color: #634d23;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.import-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.import-card {
+  background: var(--surface);
+  border-radius: 22px;
+  padding: 18px 16px;
+  min-width: 0;
+  scroll-margin: 16px 0 134px;
+}
+.import-head,
+.import-tools,
+.import-total,
+.import-match p {
+  display: flex;
+  align-items: center;
+}
+.import-head,
+.import-total {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.import-tools {
+  margin: -6px -10px -6px auto;
+}
+.import-tools button:last-child {
+  color: var(--danger);
+}
+.import-payment h2 {
+  font-variant-numeric: tabular-nums;
+}
+.import-payment time {
+  color: var(--muted);
+  font-size: 12px;
+}
+.import-merchant {
+  margin: 8px 0 14px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.import-fields {
+  display: grid;
+  gap: 12px;
+}
+.import-fields label {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 0;
+}
+.import-fields input,
+.import-fields select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  min-height: 48px;
+  margin-top: 5px;
+  background: var(--surface);
+  scroll-margin-bottom: 144px;
+}
+.import-category {
+  display: block;
+  position: relative;
+}
+.import-category select {
+  appearance: none;
+  padding-inline: 40px;
+}
+.import-category svg {
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 12px;
+}
+.import-category svg:last-child {
+  left: auto;
+  right: 12px;
+}
+.import-screen .sheet .import-fields {
+  margin: 16px 0 24px;
+}
+.import-card.matched {
+  background: #f7efde;
+  border: 1px solid #e7d4a9;
+}
+.import-match {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: #665027;
+  overflow-wrap: anywhere;
+  border-top: 1px solid #e7d4a9;
+  padding-top: 12px;
+}
+.import-match p {
+  font-weight: 600;
+  gap: 6px;
+}
+.import-match strong {
+  color: var(--ink);
+  font-size: 16px;
+}
+.import-match .button {
+  margin-top: 6px;
+}
+.import-screen .bottom-actions {
+  position: sticky;
+  bottom: 0;
+  padding-top: 14px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  background: var(--background);
+}
+.import-total {
+  font-size: 14px;
+}
+@media (max-height: 550px) {
+  .import-screen .bottom-actions {
+    position: static;
+  }
+}

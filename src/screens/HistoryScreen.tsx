@@ -1,5 +1,6 @@
-import { ChevronDown, Plus, SlidersHorizontal, Wallet } from "lucide-react";
-import { Button, ExpenseRow } from "../components";
+import { ChevronDown, Plus, RefreshCw, SlidersHorizontal, Wallet } from "lucide-react";
+import { Button, ExpenseRow, IconButton } from "../components";
+import { ScreenshotPicker } from "../features/expenses/ScreenshotPicker";
 import {
   categoryName,
   dayLabel,
@@ -24,6 +25,7 @@ export function HistoryScreen({
   openCategory,
   reset,
   add,
+  pickScreenshot,
 }: {
   mode: "demo" | "server";
   expenses: Expense[];
@@ -38,6 +40,7 @@ export function HistoryScreen({
   openCategory: () => void;
   reset: () => void;
   add: () => void;
+  pickScreenshot: (file: File) => void;
 }) {
   const groups = [...new Set(expenses.map((e) => e.date))];
   return (
@@ -70,11 +73,15 @@ export function HistoryScreen({
             : categoryName(filters.category)}
         </button>
       </div>
-      {mode === "server" && (
-        <Button secondary disabled={refreshing} onClick={() => void refresh()}>
-          {refreshing ? "Обновляем…" : "Обновить"}
-        </Button>
-      )}
+      <div className="history-actions">
+        <ScreenshotPicker pick={pickScreenshot} />
+        {mode === "server" && (
+          <IconButton label={refreshing ? "Обновляем…" : "Обновить"} disabled={refreshing}
+            title="Обновить" onClick={() => void refresh()}>
+            <RefreshCw size={19} className={refreshing ? "spin" : ""} />
+          </IconButton>
+        )}
+      </div>
       {loading ? (
         <div
           className="loading-list"

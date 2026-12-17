@@ -225,7 +225,7 @@ export function Sheet({
         if (e.key !== "Tab") return;
         const focusable = [
           ...e.currentTarget.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
+            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
           ),
         ].filter((el) => el.getClientRects().length);
         const first = focusable[0];
