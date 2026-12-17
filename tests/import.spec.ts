@@ -14,7 +14,6 @@ async function open(page: Page, payments: typeof sample[]) {
   await page.route("**/src/features/expenses/ocr/index.ts*", (route) => route.fulfill({
     contentType: "application/javascript",
     body: `export async function recognizeBybit(file) {
-      if (file.name === 'bad.png') throw new Error('unreadable');
       return { payments: ${JSON.stringify(payments)}, skipped: 0 };
     }`,
   }));
@@ -35,7 +34,8 @@ async function addExisting(page: Page, amount = sample.amount) {
 async function pick(page: Page, name = "test.png") {
   const picker = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Добавить из скриншота" }).click();
-  await (await picker).setFiles({ name, mimeType: "image/png", buffer: Buffer.from("mock") });
+  await (await picker).setFiles({ name, mimeType: "image/png", buffer: name === "bad.png" ? Buffer.from("mock") : Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0wAAAABJRU5ErkJggg==", "base64") });
 }
 async function list(page: Page) {
   return (await (await page.request.get(new URL("/api/expenses", page.url()).href)).json()).expenses;
@@ -125,7 +125,7 @@ test("another participant changes matching during review; uncertain save is retr
 test("unreadable image and discard never write an expense", async ({ page }) => {
   await open(page, [sample]);
   await pick(page, "bad.png");
-  await expect(page.getByRole("alert")).toContainText("Не удалось прочитать");
+  await expect(page.getByRole("alert")).toContainText("Не удалось открыть изображение");
   await pick(page);
   await page.getByRole("textbox").fill("Черновик");
   await page.getByRole("button", { name: "Назад" }).click();

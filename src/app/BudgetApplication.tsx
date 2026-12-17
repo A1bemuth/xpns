@@ -70,7 +70,7 @@ function BudgetScenario({
   const route = scene ? localRoute : externalRoute;
   const [modal, setModal] = useState<Modal>(scene?.modal ?? null);
   const [highlighted, setHighlighted] = useState("");
-  const [pendingScreenshot, setPendingScreenshot] = useState<File>();
+  const [pendingScreenshot, setPendingScreenshot] = useState<File | null>();
   useEffect(() => {
     // Transfer the file once. Back/forward navigation must not import it again.
     if (route === "/import") setPendingScreenshot(undefined);

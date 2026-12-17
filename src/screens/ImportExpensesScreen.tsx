@@ -10,7 +10,7 @@ import { categories, categoryName, formatDate, money, type CategoryId } from "..
 import type { BudgetRepository, ImportResult } from "../repository";
 
 type Props = {
-  initialFile?: File;
+  initialFile?: File | null;
   repository: BudgetRepository;
   back: () => void;
   onSaved: (result: ImportResult) => void;

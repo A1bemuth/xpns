@@ -40,7 +40,7 @@ export function HistoryScreen({
   openCategory: () => void;
   reset: () => void;
   add: () => void;
-  pickScreenshot: (file: File) => void;
+  pickScreenshot: (file: File | null) => void;
 }) {
   const groups = [...new Set(expenses.map((e) => e.date))];
   return (
