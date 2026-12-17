@@ -1,0 +1,79 @@
+name: Deploy xpns to Cloudflare
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xpns-cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Validate Cloudflare release (dry-run)' || 'Publish to Cloudflare' }}
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' || vars.XPNS_DEPLOY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      XPNS_WORKER_NAME: ${{ vars.XPNS_WORKER_NAME }}
+      XPNS_D1_DATABASE_ID: ${{ vars.XPNS_D1_DATABASE_ID }}
+      XPNS_PRODUCTION_ORIGIN: ${{ vars.XPNS_PRODUCTION_ORIGIN }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run local checks
+        run: |
+          npm test
+          node --test tests/cloud-release.test.mjs
+          npm run test:db
+      - name: Verify existing Cloudflare target and prepare config
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/cloud-release.mjs prepare
+      - name: Build and validate exact deploy artifact
+        run: |
+          npm run build:cloud
+          npm run deploy:dry-run
+      - name: Check that this run is still at the head of master
+        if: github.event_name == 'push'
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/master" --jq .object.sha)"
+          if ! [[ "$head_sha" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Could not verify the current master revision."
+            exit 1
+          fi
+          if [ "$head_sha" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::A newer master commit is available; skipping this deployment."
+          fi
+      - name: Apply D1 migrations and publish Worker
+        if: github.event_name == 'push' && vars.XPNS_DEPLOY_ENABLED == 'true' && steps.head.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node scripts/cloud-release.mjs recheck
+          npm exec -- wrangler d1 migrations apply DB --remote --config wrangler.cloud.jsonc
+          npm exec -- wrangler deploy --config dist/worker/wrangler.json
+      - name: Check application and database health without writing data
+        if: github.event_name == 'workflow_dispatch' || steps.head.outputs.current == 'true'
+        run: node scripts/cloud-release.mjs health
