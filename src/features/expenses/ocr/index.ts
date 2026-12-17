@@ -3,6 +3,7 @@ import { createWorker, OEM, PSM, type Worker } from "tesseract.js";
 import workerPath from "tesseract.js/dist/worker.min.js?url";
 import corePath from "tesseract.js-core/tesseract-core-lstm.wasm.js?url";
 import modelUrl from "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url";
+import { ScreenshotImageError } from "../screenshotImage";
 import { locateRows, type Row } from "./layout";
 import { parsePayment, type Payment } from "./parse";
 
@@ -91,21 +92,58 @@ async function withWorker<T>(signal: AbortSignal | undefined, run: (worker: Work
   }
 }
 
+function drawScreenshot(
+  drawable: CanvasImageSource, width: number, height: number, signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
+  if (width * height > 20_000_000)
+    throw new ScreenshotImageError("Слишком большое изображение. Выберите обычный скриншот.");
+  if (!width || !height) throw new ScreenshotImageError();
+  const ctx = canvas(width, height);
+  ctx.drawImage(drawable, 0, 0);
+  return ctx;
+}
+
+async function screenshotCanvas(file: Blob, signal?: AbortSignal) {
+  // The bitmap API can reject a file that the browser's image element can
+  // still load. The blob URL stays local and is released on every outcome.
+  const bitmap = typeof createImageBitmap === "function"
+    ? await createImageBitmap(file).catch(() => undefined) : undefined;
+  if (bitmap) {
+    try {
+      return drawScreenshot(bitmap, bitmap.width, bitmap.height, signal);
+    } finally {
+      bitmap.close();
+    }
+  }
+
+  signal?.throwIfAborted();
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  let abort = () => {};
+  try {
+    await new Promise<void>((resolve, reject) => {
+      abort = () => reject(signal?.reason);
+      signal?.addEventListener("abort", abort, { once: true });
+      img.onload = () => resolve();
+      img.onerror = () => reject(new ScreenshotImageError());
+      img.src = url;
+    });
+    return drawScreenshot(img, img.naturalWidth, img.naturalHeight, signal);
+  } finally {
+    signal?.removeEventListener("abort", abort);
+    img.onload = img.onerror = null;
+    img.removeAttribute("src");
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function recognizeBybit(
   file: File,
   { signal, onProgress }: RecognitionOptions = {},
 ): Promise<{ payments: Payment[]; skipped: number }> {
   signal?.throwIfAborted();
-  const bitmap = await createImageBitmap(file);
-  let source: CanvasRenderingContext2D;
-  try {
-    if (bitmap.width * bitmap.height > 20_000_000)
-      throw new Error("Слишком большое изображение. Выберите обычный скриншот.");
-    source = canvas(bitmap.width, bitmap.height);
-    source.drawImage(bitmap, 0, 0);
-  } finally {
-    bitmap.close();
-  }
+  const source = await screenshotCanvas(file, signal);
   signal?.throwIfAborted();
   const { width, height } = source.canvas;
   const { rows, skipped } = locateRows(source.getImageData(0, 0, width, height));

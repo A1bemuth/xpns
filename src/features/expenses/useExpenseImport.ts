@@ -3,12 +3,13 @@ import { HttpError } from "../../api/httpClient";
 import { useAsyncAction } from "../../app/useAsyncAction";
 import { MAX_IMPORT_ROWS, type Draft, type Expense } from "../../model";
 import type { BudgetRepository, ImportResult } from "../../repository";
+import { ScreenshotImageError } from "./screenshotImage";
 import { importDrafts, matchRows, reviewRows, type ImportRow } from "./importRows";
 
 type Pending = { drafts: Draft[]; operationId: string };
 
 export function useExpenseImport(
-  initialFile: File | undefined,
+  initialFile: File | null | undefined,
   repository: BudgetRepository,
   onSaved: (result: ImportResult) => void,
 ) {
@@ -27,7 +28,7 @@ export function useExpenseImport(
   }, []);
 
   useEffect(() => {
-    if (!file) return;
+    if (file === undefined) return;
     const controller = new AbortController();
     const { signal } = controller;
     const read = async () => {
@@ -35,6 +36,7 @@ export function useExpenseImport(
       setError("");
       let readingHistory = false;
       try {
+        if (file === null) throw new ScreenshotImageError();
         // The OCR engine and data are loaded only on the first file selection.
         const { recognizeBybit } = await import("./ocr");
         if (signal.aborted) return;
@@ -58,10 +60,12 @@ export function useExpenseImport(
         if (signal.aborted) return;
         setRows(reviewRows(result.payments, snapshot.expenses));
         setSkipped(result.skipped);
-      } catch {
+      } catch (cause) {
         if (!signal.aborted) setError(readingHistory
           ? "Не удалось сверить платежи с бюджетом. Проверьте соединение и выберите скриншот ещё раз."
-          : "Не удалось прочитать скриншот. Проверьте соединение и выберите изображение Bybit в формате PNG, JPEG или WebP.");
+          : cause instanceof ScreenshotImageError
+            ? cause.message || "Не удалось открыть изображение. Выберите скриншот Bybit в формате PNG, JPEG или WebP."
+            : "Не удалось запустить распознавание. Проверьте соединение, обновите страницу и попробуйте снова.");
       } finally {
         if (!signal.aborted) setFile(undefined);
       }
@@ -117,7 +121,7 @@ export function useExpenseImport(
     });
   };
 
-  return { setFile, reading: !!file, progress, rows, skipped, update, save,
+  return { setFile, reading: file !== undefined, progress, rows, skipped, update, save,
     busy, locked, error, conflict, awaitingRetry: !!retry };
 }
 
